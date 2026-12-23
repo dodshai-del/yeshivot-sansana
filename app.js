@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798052077';
-import { ADMIN_EMAIL_SHA256 } from './firebase-config.js?v=1798052077';
-import { validateShared } from './moderation.js?v=1798052077';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798052077';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798052077';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798053134';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798053134';
+import { validateShared } from './moderation.js?v=1798053134';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798053134';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798053134';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
@@ -209,6 +209,7 @@ function subscribeAll() {
     S.unsub.push(S.store.subscribe('users', (l) => { S.all.users = l; if (S.ready && S.tab === 'admin') scheduleRerender(); }));
     S.unsub.push(S.store.subscribe('households', (l) => { S.all.households = l; if (S.ready && S.tab === 'admin') scheduleRerender(); }));
     S.unsub.push(S.store.subscribe('blocked', (l) => { S.all.blocked = l; if (S.ready && S.tab === 'admin') scheduleRerender(); }));
+    S.unsub.push(S.store.subscribeDoc(`stats/maps-${monthKey()}`, (d) => { S.mapsStat = d; if (S.ready && S.tab === 'admin') scheduleRerender(); }));
     S.unsub.push(S.store.subscribe('feedback', (l) => { S.all.feedback = l; if (S.ready) scheduleRerender(); }));
   }
 }
@@ -249,6 +250,7 @@ function render() {
 function renderMain() {
   const m = document.getElementById('main'); if (!m) return;
   if (S.map) { S.map.remove(); S.map = null; }
+  if (S.tab === 'map' && S.gmap && document.getElementById('gmapHost') && S.mapMode === 'google') { refreshGoogleMarkers(); return; }
   if (S.tab === 'list') m.innerHTML = viewList();
   else if (S.tab === 'map') { m.innerHTML = viewMap(); setTimeout(initMap, 0); }
   else if (S.tab === 'calendar') m.innerHTML = viewCalendar();
@@ -492,9 +494,78 @@ function evRow(e, past, inSheet) {
 
 // ================= מפה =================
 function viewMap() {
-  return `<div class="legend">${Object.entries(DORM_COLOR).map(([k, c]) => `<span><span class="dot" style="background:${c}"></span>פנימייה ${k}</span>`).join('')}<span><span class="dot" style="background:#e63946"></span>${esc(home().name)} (בית)</span></div><div id="map"></div>`;
+  return `<div class="legend">${Object.entries(DORM_COLOR).map(([k, c]) => `<span><span class="dot" style="background:${c}"></span>פנימייה ${k}</span>`).join('')}<span><span class="dot" style="background:#e63946"></span>${esc(home().name)} (בית)</span></div><div id="map"></div>${S.mapMode === 'osm' && !isDemo && MAPS_API_KEY ? `<div class="tiny muted" style="margin-top:6px">מוצגת מפה חלופית${S.gmapFailed ? '' : ' (הגענו למכסת מפות Google החודשית – Google תחזור ב-1 לחודש)'}.</div>` : ''}`;
 }
-function initMap() {
+// מפה: Google Maps (עברית, אזור ישראל). מפה אחת לכל טעינת דף – כל יצירת מפה נספרת כטעינה לחיוב.
+const monthKey = () => new Date().toISOString().slice(0, 7);
+let gLoading = null;
+function loadGoogle() {
+  if (window.google?.maps?.Map) return Promise.resolve();
+  if (gLoading) return gLoading;
+  gLoading = new Promise((res, rej) => {
+    window.__gmInit = () => res();
+    const sc = document.createElement('script');
+    sc.src = `https://maps.googleapis.com/maps/api/js?key=${MAPS_API_KEY}&language=iw&region=IL&loading=async&callback=__gmInit`;
+    sc.async = true; sc.onerror = () => rej(new Error('google maps load failed'));
+    window.gm_authFailure = () => { S.mapMode = 'osm'; S.gmapFailed = true; if (S.tab === 'map') renderMain(); };
+    document.head.appendChild(sc);
+  });
+  return gLoading;
+}
+async function chooseMapMode() {
+  if (S.mapMode) return S.mapMode;
+  if (!MAPS_API_KEY || isDemo || S.gmapFailed) return (S.mapMode = 'osm');
+  try {
+    const st = await S.store.get(`stats/maps-${monthKey()}`);
+    S.mapsCount = st?.count || 0;
+    S.mapMode = S.mapsCount >= MAPS_MONTHLY_LIMIT ? 'osm' : 'google';
+  } catch { S.mapMode = 'google'; }
+  return S.mapMode;
+}
+async function initMap() {
+  const box = document.getElementById('map'); if (!box) return;
+  const mode = await chooseMapMode();
+  if (mode === 'google') {
+    try { await loadGoogle(); } catch { S.mapMode = 'osm'; return initMap(); }
+    if (!document.getElementById('map')) return;
+    if (!S.gmap) {
+      const host = document.createElement('div'); host.id = 'gmapHost'; host.style.cssText = 'width:100%;height:100%';
+      const h = home();
+      const map = new google.maps.Map(host, { center: { lat: h.lat, lng: h.lng }, zoom: 8, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy' });
+      S.gmap = { map, host, markers: [], info: new google.maps.InfoWindow() };
+      S.store.update(`stats/maps-${monthKey()}`, { count: INC(1), month: monthKey() }).catch(() => {});
+      S.mapsCount = (S.mapsCount || 0) + 1;
+    }
+    box.innerHTML = ''; box.appendChild(S.gmap.host);
+    refreshGoogleMarkers(true);
+    return;
+  }
+  initLeaflet();
+}
+function refreshGoogleMarkers(fit) {
+  const g = S.gmap; if (!g) return;
+  const box = document.getElementById('map');
+  if (box && g.host.parentNode !== box) { box.innerHTML = ''; box.appendChild(g.host); }
+  g.markers.forEach((m) => m.setMap(null)); g.markers = [];
+  const h = home(); const bounds = new google.maps.LatLngBounds();
+  const dot = (color, scale) => ({ path: google.maps.SymbolPath.CIRCLE, scale, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+  const hm = new google.maps.Marker({ map: g.map, position: { lat: h.lat, lng: h.lng }, icon: dot('#e63946', 10), title: h.name, zIndex: 999 });
+  hm.addListener('click', () => { g.info.setContent(`<div dir="rtl" style="font-family:Rubik,sans-serif">🏠 <b>${esc(h.name)}</b></div>`); g.info.open({ map: g.map, anchor: hm }); });
+  g.markers.push(hm); bounds.extend(hm.getPosition());
+  filtered().forEach((y) => {
+    if (y.lat == null || y.lng == null) return;
+    const tv = travel(y);
+    const mk = new google.maps.Marker({ map: g.map, position: { lat: y.lat, lng: y.lng }, icon: dot(DORM_COLOR[y.dorm] || '#555', 8), title: y.name });
+    mk.addListener('click', () => {
+      g.info.setContent(`<div dir="rtl" style="min-width:180px;font-family:Rubik,sans-serif"><b>${esc(y.name)}</b><div style="font-size:12px;color:#5f6f76">${esc(y.city)}</div><div style="margin:4px 0">🚗 ${fmtMin(tv.car)} · 🚌 ${fmtMin(tv.transit)}</div><button class="btn sm pri" style="margin-top:6px" data-open="${esc(y.id)}">לפרטים</button></div>`);
+      g.info.open({ map: g.map, anchor: mk });
+    });
+    g.markers.push(mk);
+    if (Math.abs(y.lat - h.lat) < 1.2) bounds.extend(mk.getPosition());
+  });
+  if (fit) g.map.fitBounds(bounds, 30);
+}
+function initLeaflet() {
   if (!window.L || !document.getElementById('map')) { const m = document.getElementById('map'); if (m) m.innerHTML = '<div class="empty">המפה לא נטענה</div>'; return; }
   const h = home();
   const map = L.map('map').setView([h.lat, h.lng], 8); S.map = map;
@@ -599,6 +670,7 @@ function viewAdmin() {
       <div class="kpi"><div class="n">${visits}</div><div class="l">כניסות בסה"כ</div></div>
       <div class="kpi"><div class="n">${H.reduce((s, h) => s + (h.notesCount || 0), 0)}</div><div class="l">רשמים פרטיים (ספירה)</div></div>
       <div class="kpi"><div class="n">${S.yeshivot.length}</div><div class="l">ישיבות במערכת</div></div>
+      <div class="kpi" style="${(S.mapsStat?.count || 0) >= MAPS_ALERT_AT ? 'background:var(--warn-soft)' : ''}"><div class="n">${(S.mapsStat?.count || 0).toLocaleString('he-IL')}</div><div class="l">פתיחות מפת Google החודש (מתוך ${MAPS_MONTHLY_LIMIT.toLocaleString('he-IL')} חינם)</div></div>
     </div>
     <h2 class="sec">📍 מקומות מגורים</h2><div class="card">${bars(Object.entries(homes).sort((a, b) => b[1] - a[1]).map(([k, n]) => [esc(k), n]))}</div>
     <h2 class="sec">🔍 הכי הרבה סימוני "לבדיקה"</h2><div class="card">${bars(toCheck)}</div>
