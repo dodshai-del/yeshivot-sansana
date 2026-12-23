@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798056077';
-import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798056077';
-import { validateShared } from './moderation.js?v=1798056077';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798056077';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798056077';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798056536';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798056536';
+import { validateShared } from './moderation.js?v=1798056536';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798056536';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798056536';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
