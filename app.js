@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798053410';
-import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798053410';
-import { validateShared } from './moderation.js?v=1798053410';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798053410';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798053410';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798053750';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798053750';
+import { validateShared } from './moderation.js?v=1798053750';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798053750';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798053750';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
@@ -39,9 +39,9 @@ const $app = document.getElementById('app');
 // ================= עזרים =================
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtMin = (m) => { if (m == null || m === '' || isNaN(m)) return '—'; m = Math.round(+m); if (m < 60) return `${m} דק׳`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h}:${String(r).padStart(2, '0')} ש׳` : `${h} ש׳`; };
-const todayStr = () => new Date().toISOString().slice(0, 10);
-const fmtDate = (d) => { if (!d) return ''; const [y, m, dd] = d.slice(0, 10).split('-'); return `${+dd}.${+m}.${y.slice(2)}`; };
-const fmtTs = (ts) => (ts ? new Date(ts).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }; // תאריך מקומי (לא UTC)
+const fmtDate = (d) => { if (!d) return ''; const mm = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d)); return mm ? `${+mm[3]}.${+mm[2]}.${mm[1].slice(2)}` : ''; };
+const fmtTs = (ts) => { if (!ts) return ''; const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }); };
 const daysUntil = (d) => Math.ceil((new Date(d + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
 const dayName = (d) => ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'][new Date(d + 'T12:00:00').getDay()];
 const telHref = (p) => 'tel:' + String(p).replace(/[^\d+]/g, '');
@@ -86,7 +86,7 @@ function icsDownload({ title, date, endDate, startTime, endTime, details, locati
 const calButtons = (ev) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(gcalUrl(ev))}">📅 ליומן גוגל</a><button class="btn sm ghost" data-act="ics" data-ev='${esc(JSON.stringify(ev))}'>⬇️ ICS</button>`;
 
 // ================= משק בית: מגורים, סימונים, הסרות =================
-const home = () => S.hh?.home || DEFAULT_HOME;
+const home = () => { const h = S.hh?.home; return h && num(h.lat) != null && num(h.lng) != null ? { ...h, name: str(h.name, 80) || 'הבית', lat: +h.lat, lng: +h.lng } : DEFAULT_HOME; };
 const isSansanaHome = () => { const h = home(); return h.isDefault || (Math.abs(h.lat - SANSANA.lat) < 0.01 && Math.abs(h.lng - SANSANA.lng) < 0.01); };
 const homeKey = () => `${home().lat.toFixed(4)},${home().lng.toFixed(4)}`;
 const isRemoved = (y) => !!S.hh?.removed?.[y.id];
@@ -120,6 +120,28 @@ async function ensureHomeTimes(force = false) {
     await S.store.update(`households/${S.hhId}`, { homeTimes: { key: homeKey(), times: { ...(force ? {} : have), ...add }, at: S.store.now() } });
   } catch (e) { console.warn('osrm', e); toast('לא הצלחתי לחשב זמני נסיעה כרגע'); }
   S.timesBusy = false;
+}
+
+// ================= ניקוי נתונים נכנסים =================
+// כל מה שמגיע ממסד הנתונים המשותף עובר נרמול: טיפוסים שגויים לא יפילו את התצוגה ולא יוזרקו לדף.
+const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : v == null ? '' : String(v).slice(0, max));
+const num = (v) => (v === '' || v == null || isNaN(+v) ? null : +v);
+const strArr = (v, max = 30) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, max).map((x) => x.slice(0, 120)) : []);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function normY(y) {
+  const o = { ...y };
+  ['name', 'city', 'address', 'region', 'network', 'roshYeshiva', 'grades', 'dorm', 'email', 'website', 'regLink', 'hemedLink', 'regStatus', 'classesPerGrade', 'bagrutLevel', 'travelBasis', 'updatedBy', 'createdBy'].forEach((k) => { if (k in o) o[k] = str(o[k]); });
+  ['features', 'bagrut', 'dormDetails', 'regNotes', 'admission', 'carNote'].forEach((k) => { if (k in o) o[k] = str(o[k], 3000); });
+  ['phones', 'tracks', 'tags', 'style', 'admissionSteps', 'flags'].forEach((k) => { o[k] = strArr(o[k]); });
+  ['lat', 'lng', 'carMin', 'transitMin', 'carFreeFlow'].forEach((k) => { o[k] = num(o[k]); });
+  ['regOpen', 'regDeadline'].forEach((k) => { o[k] = ISO_DATE.test(o[k]) ? o[k] : ''; });
+  o.name = o.name || '(ללא שם)';
+  return o;
+}
+function normE(e) {
+  if (!e || typeof e.yeshivaId !== 'string' || !ISO_DATE.test(e.date)) return null;
+  const T = /^\d{2}:\d{2}$/;
+  return { ...e, type: str(e.type, 40), audience: str(e.audience, 40), endDate: ISO_DATE.test(e.endDate) ? e.endDate : '', startTime: T.test(e.startTime) ? e.startTime : '', endTime: T.test(e.endTime) ? e.endTime : '', notes: str(e.notes, 600), link: str(e.link, 400), createdBy: str(e.createdBy, 80) };
 }
 
 // ================= כתיבה משותפת + יומן שינויים =================
@@ -158,19 +180,38 @@ async function afterLogin() {
   else await S.store.update(`users/${u.uid}`, { lastSeen: now, visits: INC(1), name: u.displayName || me.name || '', photo: u.photoURL || '' });
   let hid = me.householdId;
   if (!hid) {
-    const inv = await S.store.get(`invites/${email}`);
-    if (inv?.householdId) {
-      await S.store.update(`households/${inv.householdId}`, { members: UNION(u.uid), memberInfo: { [u.uid]: { name: u.displayName || email, email } } });
-      hid = inv.householdId;
-      await S.store.remove(`invites/${email}`).catch(() => {});
-      setTimeout(() => toast(`צורפת למשק הבית של ${inv.invitedByName || 'בן/בת הזוג'}`), 800);
-    } else {
-      hid = await S.store.add('households', { members: [u.uid], memberInfo: { [u.uid]: { name: u.displayName || email, email } }, home: DEFAULT_HOME, marks: {}, removed: {}, notesCount: 0, notesByY: {}, invited: [], createdAt: now });
-    }
+    hid = await S.store.add('households', { members: [u.uid], memberInfo: { [u.uid]: { name: u.displayName || email, email } }, home: DEFAULT_HOME, marks: {}, removed: {}, notesCount: 0, notesByY: {}, invited: [], createdAt: now });
     await S.store.update(`users/${u.uid}`, { householdId: hid });
   }
   S.hhId = hid;
   subscribeAll();
+  checkInvite().catch((e) => console.warn('invite', e));
+}
+// הזמנת בן/בת זוג: תמיד בהסכמה מפורשת של המוזמן, גם אם כבר נכנס לאתר בעבר.
+async function checkInvite() {
+  const u = S.user; const email = (u.email || '').toLowerCase();
+  const inv = await S.store.get(`invites/${email}`);
+  if (!inv?.householdId) return;
+  if (inv.householdId === S.hhId) { S.store.remove(`invites/${email}`).catch(() => {}); return; }
+  for (let i = 0; i < 40 && !S.ready; i++) await new Promise((r) => setTimeout(r, 250));
+  if (S.user?.uid !== u.uid) return;
+  const who = [str(inv.invitedByName, 60), str(inv.invitedByEmail, 80)].filter(Boolean).join(' · ') || 'הורה אחר';
+  const ok = await ask(`התקבלה הזמנה להצטרף למשק בית:\n${who}\n\nאחרי ההצטרפות תראו שניכם את אותה רשימה אישית (הסרות וסימונים), את מקום המגורים ואת הרשמים הפרטיים זה של זה.\n\nאם אינכם מכירים את המזמין/ה – לחצו "ביטול".`, { okText: 'הצטרפות' });
+  if (!ok) { await S.store.remove(`invites/${email}`).catch(() => {}); return; }
+  const old = S.hh || {}; const solo = (old.members || []).length <= 1; const myNotes = solo ? [...S.notes] : [];
+  await S.store.update(`households/${inv.householdId}`, { members: UNION(u.uid), memberInfo: { [u.uid]: { name: u.displayName || email, email } } });
+  await S.store.update(`users/${u.uid}`, { householdId: inv.householdId });
+  await S.store.remove(`invites/${email}`).catch(() => {});
+  if (solo) {
+    // מעבירים למשק הבית המשותף את מה שנאסף עד עכשיו: סימונים חיוביים ורשמים
+    const marks = {}; Object.entries(old.marks || {}).forEach(([yid, m]) => { const t = {}; if (m?.toCheck) t.toCheck = true; if (m?.checked) t.checked = true; if (Object.keys(t).length) marks[yid] = t; });
+    const byY = {};
+    for (const n of myNotes) { const { id: _id, ...rest } = n; await S.store.add(`households/${inv.householdId}/notes`, rest); byY[n.yeshivaId] = (byY[n.yeshivaId] || 0) + 1; }
+    const patch = {}; if (Object.keys(marks).length) patch.marks = marks;
+    if (myNotes.length) { patch.notesCount = INC(myNotes.length); patch.notesByY = Object.fromEntries(Object.entries(byY).map(([k, v]) => [k, INC(v)])); }
+    if (Object.keys(patch).length) await S.store.update(`households/${inv.householdId}`, patch);
+  }
+  if (isDemo) { S.unsub.forEach((f) => f && f()); S.unsub = []; S.ready = false; S.hh = null; S.notes = []; S.hhId = inv.householdId; subscribeAll(); toast('הצטרפת למשק הבית'); } else location.reload();
 }
 // אירועים שנאספו אוטומטית מדפי הרישום של הישיבות (קובץ events-auto.json, מתעדכן כל 3 ימים)
 async function loadAutoEvents() {
@@ -179,7 +220,7 @@ async function loadAutoEvents() {
     if (!r.ok) return;
     const j = await r.json();
     S.autoMeta = { scannedAt: j.scannedAt, scanned: j.scanned || [] };
-    S.autoEvents = (j.events || []).filter((e) => e && e.yeshivaId && /^\d{4}-\d{2}-\d{2}$/.test(e.date)).map((e, i) => ({ ...e, id: `auto-${i}`, auto: true }));
+    S.autoEvents = (j.events || []).map(normE).filter(Boolean).map((e, i) => ({ ...e, source: str(e.source, 400), id: `auto-${i}`, auto: true }));
     mergeEvents(); if (S.ready) scheduleRerender();
   } catch { /* הקובץ אינו חובה */ }
 }
@@ -200,8 +241,9 @@ function subscribeAll() {
   const pending = new Set(['yeshivot', 'events', 'hh']);
   const done = (k) => { pending.delete(k); if (!S.ready && !pending.size) { S.ready = true; render(); if (S.yeshivot.length) ensureHomeTimes(); } else if (S.ready) scheduleRerender(); };
   const sub = (path, key, k) => S.unsub.push(S.store.subscribe(path, (list) => { S[key] = list; done(k || key); }, () => done(k || key)));
-  sub('yeshivot', 'yeshivot'); sub('log', 'log');
-  S.unsub.push(S.store.subscribe('events', (list) => { S.dbEvents = list; mergeEvents(); done('events'); }, () => done('events')));
+  S.unsub.push(S.store.subscribe('yeshivot', (list) => { S.yeshivot = list.map(normY); done('yeshivot'); }, () => done('yeshivot')));
+  S.unsub.push(S.store.subscribe('log', (list) => { S.log = list.filter((l) => l && typeof l.at === 'string').map((l) => ({ ...l, by: str(l.by, 80), summary: str(l.summary, 300), yeshivaId: str(l.yeshivaId, 80), path: str(l.path, 120) })); done('log'); }, () => done('log')));
+  S.unsub.push(S.store.subscribe('events', (list) => { S.dbEvents = list.map(normE).filter(Boolean); mergeEvents(); done('events'); }, () => done('events')));
   loadAutoEvents();
   sub(`households/${S.hhId}/notes`, 'notes');
   S.unsub.push(S.store.subscribeDoc(`households/${S.hhId}`, (d) => { const hk = S.hh?.home && homeKey(); S.hh = d; done('hh'); if (S.ready && d && hk !== homeKey()) ensureHomeTimes(); }, () => done('hh')));
@@ -220,6 +262,7 @@ function renderLogin() {
     <div class="muted">מעקב משותף להורים: ישיבות עם פנימייה, ימי חשיפה ורישום</div>
     <button class="gbtn" id="gsign"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>כניסה עם חשבון Google</button>
     <div class="tiny muted" style="margin-top:14px">נכנסים עם חשבון הג'ימייל האישי. בן/בת זוג מצטרפים מתוך "משק הבית שלי".</div>
+    ${/FBAN|FBAV|Instagram|Line\/|; wv\)/.test(navigator.userAgent) ? '<div class="tiny" style="margin-top:10px;background:var(--warn-soft);border-radius:10px;padding:8px">נראה שהקישור נפתח בתוך אפליקציה. Google לא מאפשרת כניסה משם – פתחו את הקישור בדפדפן (Chrome או Safari).</div>' : ''}
     ${isDemo ? '<div class="demo-flag" style="margin-top:12px;border-radius:10px">מצב הדגמה מקומי – הנתונים לא נשמרים</div>' : ''}
   </div></div>`;
   document.getElementById('gsign').onclick = async () => { try { await S.store.signIn(); } catch (e) { toast(e.code ? 'הכניסה נכשלה: ' + e.code : e.message); } };
@@ -367,7 +410,7 @@ function renderSheet() {
   const evs = S.events.filter((e) => e.yeshivaId === y.id).sort((a, b) => a.date.localeCompare(b.date));
   const notes = S.notes.filter((n) => n.yeshivaId === y.id).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   const phones = arr(y.phones).filter(Boolean);
-  const dest = `${y.lat},${y.lng}`; const h = home();
+  const dest = `${num(y.lat) ?? ''},${num(y.lng) ?? ''}`; const h = home();
   const gm = (mode) => `https://www.google.com/maps/dir/?api=1&origin=${h.lat},${h.lng}&destination=${dest}&travelmode=${mode}`;
   const hist = S.log.filter((l) => l.yeshivaId === y.id).sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 5);
   const chips = (list, cls = '') => arr(list).map((x) => `<span class="chip ${cls}">${esc(x)}</span>`).join('') || '<span class="muted small">לא הוזן</span>';
@@ -497,7 +540,8 @@ function viewMap() {
   return `<div class="legend">${Object.entries(DORM_COLOR).map(([k, c]) => `<span><span class="dot" style="background:${c}"></span>פנימייה ${k}</span>`).join('')}<span><span class="dot" style="background:#e63946"></span>${esc(home().name)} (בית)</span></div><div id="map"></div>${S.mapMode === 'osm' && !isDemo && MAPS_API_KEY ? `<div class="tiny muted" style="margin-top:6px">מוצגת מפה חלופית${S.gmapFailed ? '' : ' (הגענו למכסת מפות Google החודשית – Google תחזור ב-1 לחודש)'}.</div>` : ''}`;
 }
 // מפה: Google Maps (עברית, אזור ישראל). מפה אחת לכל טעינת דף – כל יצירת מפה נספרת כטעינה לחיוב.
-const monthKey = () => new Date().toISOString().slice(0, 7);
+// חודש החיוב והמכסות של Google Maps מתחלף לפי שעון החוף המערבי של ארה"ב, ולכן גם המונה שלנו
+const monthKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
 let gLoading = null;
 function loadGoogle() {
   if (window.google?.maps?.Map) return Promise.resolve();
@@ -535,7 +579,7 @@ async function initMap() {
       S.gmap = { map, host, markers: [], info: new google.maps.InfoWindow() };
       S.store.update(`stats/maps-${monthKey()}`, { count: INC(1), month: monthKey() }).catch(() => {});
       S.mapsCount = (S.mapsCount || 0) + 1;
-      if (S.mapsCount >= MAPS_ALERT_AT) {
+      if (S.mapsCount >= MAPS_ALERT_AT && !(isAdmin() && S.all.feedback.some((x) => x.id === `maps-alert-${monthKey()}`))) {
         // התראה למנהל (פעם אחת בחודש – מזהה קבוע; ניסיון חוזר נדחה ע"י חוקי האבטחה)
         S.store.set(`feedback/maps-alert-${monthKey()}`, { kind: 'התראת מערכת', text: `מפת Google נפתחה ${S.mapsCount.toLocaleString('he-IL')} פעמים החודש, מתוך ${MAPS_MONTHLY_LIMIT.toLocaleString('he-IL')} החינמיות. ב-${MAPS_MONTHLY_LIMIT.toLocaleString('he-IL')} האתר יעבור אוטומטית למפה החלופית עד ה-1 בחודש, בלי תשלום.`, anonymous: true, at: S.store.now(), status: 'חדש' }).catch(() => {});
       }
@@ -619,10 +663,10 @@ function viewHousehold() {
     <div class="card">
       <div class="small" style="margin-bottom:8px">בני משק הבית רואים את אותה רשימה אישית: הסרות, סימוני "לבדיקה"/"נבדקה", מקום מגורים והרשמים הפרטיים.</div>
       ${mem.map((uid) => `<div class="fam-row ${uid === S.user.uid ? 'me' : ''}"><div class="grow">${esc(info[uid]?.name || '')}${uid === S.user.uid ? ' <span class="tiny muted">(אני)</span>' : ''}<div class="tiny muted" dir="ltr" style="text-align:right">${esc(info[uid]?.email || '')}</div></div></div>`).join('')}
-      ${arr(hh.invited).filter((e) => !Object.values(info).some((i) => i.email === e)).map((e) => `<div class="fam-row"><div class="grow muted">${esc(e)} <span class="chip warn">ממתין לכניסה ראשונה</span></div></div>`).join('')}
+      ${arr(hh.invited).filter((e) => !Object.values(info).some((i) => i.email === e)).map((e) => `<div class="fam-row"><div class="grow muted">${esc(e)} <span class="chip warn">ממתין לאישור ההצטרפות</span></div></div>`).join('')}
       ${mem.length < 2 ? `<div style="margin-top:10px"><label class="small">צירוף בן/בת זוג – כתובת הג'ימייל שלו/ה:</label>
         <div class="row" style="margin-top:4px"><input id="inviteEmail" class="inp grow" dir="ltr" placeholder="name@gmail.com"><button class="btn pri" data-act="invite">צירוף</button></div>
-        <div class="tiny muted" style="margin-top:4px">אחרי הצירוף, שלחו לבן/בת הזוג את הקישור לאתר. בכניסה הראשונה עם הכתובת הזו הוא/היא יצורפו אוטומטית למשק הבית שלכם.</div></div>` : ''}
+        <div class="tiny muted" style="margin-top:4px">הקלידו את הכתובת בדיוק כפי שהיא בחשבון Google. אחרי הצירוף, שלחו לבן/בת הזוג את הקישור לאתר: בכניסה הבאה שלו/ה (גם אם כבר נכנס/ה בעבר) תופיע בקשת הצטרפות לאישור, והסימונים והרשמים שכבר נאספו יעברו למשק הבית המשותף.</div></div>` : ''}
     </div>
 
     <h2 class="sec">📍 מקום מגורים</h2>
@@ -649,7 +693,7 @@ function viewAdmin() {
   const now = Date.now(), d7 = 7 * 864e5, d30 = 30 * 864e5;
   const active7 = U.filter((u) => u.lastSeen && now - new Date(u.lastSeen) < d7).length;
   const new7 = U.filter((u) => u.createdAt && now - new Date(u.createdAt) < d7).length;
-  const visits = U.reduce((s, u) => s + (u.visits || 0), 0);
+  const visits = U.reduce((s, u) => s + (num(u.visits) || 0), 0);
   const couples = H.filter((h) => (h.members || []).length > 1).length;
   const homes = {}; H.forEach((h) => { const n = h.home?.name || 'סנסנה'; homes[n] = (homes[n] || 0) + 1; });
   const cnt = (fn) => S.yeshivot.map((y) => [y, H.filter((h) => fn(h, y)).length]).filter((r) => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([y, n]) => [`<a href="#" data-open="${esc(y.id)}">${esc(y.name)}</a>`, n]);
@@ -682,11 +726,11 @@ function viewAdmin() {
     <h2 class="sec">✕ הוסרו הכי הרבה</h2><div class="card">${bars(removed)}</div>
     <h2 class="sec">📓 ישיבות עם הכי הרבה רשמים (ספירה בלבד)</h2><div class="card">${bars(notesY)}</div>
     <h2 class="sec">✏️ ישיבות שעודכנו הכי הרבה</h2><div class="card">${bars(editRows)}</div>
-    <h2 class="sec">📈 כניסה אחרונה לפי יום (30 יום)</h2><div class="card">${bars(Object.entries(days).sort().map(([k, n]) => [k.split('-').reverse().join('.'), n]))}</div>
+    <h2 class="sec">📈 כניסה אחרונה לפי יום (30 יום)</h2><div class="card">${bars(Object.entries(days).sort().map(([k, n]) => [esc(k.split('-').reverse().join('.')), n]))}</div>
     <h2 class="sec">👥 משתמשים (${U.length})</h2>
     <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>משתמש</th><th>מגורים</th><th>בן/בת זוג</th><th>כניסות</th><th>אחרונה</th><th></th></tr></thead><tbody>
       ${users.map((u) => { const h = hhOf(u.id); const partner = h ? (h.members || []).filter((m) => m !== u.id).map((m) => h.memberInfo?.[m]?.name || '').join(', ') : ''; const bl = B.has((u.email || '').toLowerCase());
-        return `<tr style="${bl ? 'opacity:.5' : ''}"><td>${esc(u.name || '')}<div class="tiny muted" dir="ltr" style="text-align:right">${esc(u.email || '')}</div></td><td>${esc(h?.home?.name || 'סנסנה')}</td><td>${esc(partner) || '—'}</td><td>${u.visits || 0}</td><td class="tiny">${fmtTs(u.lastSeen)}</td>
+        return `<tr style="${bl ? 'opacity:.5' : ''}"><td>${esc(u.name || '')}<div class="tiny muted" dir="ltr" style="text-align:right">${esc(u.email || '')}</div></td><td>${esc(h?.home?.name || 'סנסנה')}</td><td>${esc(partner) || '—'}</td><td>${num(u.visits) || 0}</td><td class="tiny">${fmtTs(u.lastSeen)}</td>
         <td>${u.id !== S.user.uid ? `<button class="btn ghost sm" data-act="${bl ? 'unblock' : 'block'}" data-id="${esc((u.email || '').toLowerCase())}">${bl ? 'ביטול חסימה' : 'חסימה'}</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>
     <h2 class="sec">🗃️ נתונים</h2>
@@ -859,7 +903,7 @@ document.addEventListener('click', async (ev) => {
       case 'feedback': S.modal = { type: 'feedback', kind: t.dataset.kind, yeshivaId: id || '' }; renderModal(); break;
       case 'fbDone': await S.store.update(`feedback/${id}`, { status: 'טופל', handledAt: S.store.now() }); break;
       case 'fbDel': if (await ask('למחוק את הפנייה?', { okText: 'מחיקה', danger: true })) await S.store.remove(`feedback/${id}`); break;
-      case 'revert': { const l = S.log.find((x) => x.id === id); if (!l?.before || !l.path) return; if (!(await ask(`לשחזר את הערכים שהיו לפני העדכון של ${l.by}?\n(${l.summary})`, { okText: 'שחזור' }))) return; await sharedWrite('update', l.path, l.before, `שחזר ערכים קודמים (${l.summary})`, l.yeshivaId, null); toast('שוחזר'); break; }
+      case 'revert': { const l = S.log.find((x) => x.id === id); if (!isAdmin() || !l?.before || !/^yeshivot\/[\w-]{1,80}$/.test(l.path)) return; { const okKeys = new Set(['name', 'city', 'address', 'region', 'network', 'roshYeshiva', 'grades', 'dorm', 'phones', 'email', 'website', 'regLink', 'style', 'tracks', 'tags', 'admissionSteps', 'classesPerGrade', 'bagrutLevel', 'regStatus', 'regOpen', 'regDeadline', 'lat', 'lng', 'carMin', 'transitMin', 'travelBasis', 'features', 'bagrut', 'dormDetails', 'regNotes', 'carNote', 'flags']); const bad = Object.keys(l.before).filter((k) => !okKeys.has(k)); if (bad.length) return toast('אי אפשר לשחזר רשומה זו'); const er = validateShared(normY({ name: 'x', ...l.before })); if (er) return toast('הערכים הקודמים אינם תקינים – אין שחזור'); } if (!(await ask(`לשחזר את הערכים שהיו לפני העדכון של ${l.by}?\n(${l.summary})`, { okText: 'שחזור' }))) return; await sharedWrite('update', l.path, l.before, `שחזר ערכים קודמים (${l.summary})`, l.yeshivaId, null); toast('שוחזר'); break; }
       case 'close': S.openId = null; S.editMode = false; S.editNoteId = null; renderSheet(); break;
       case 'closeModal': S.modal = null; renderModal(); break;
       case 'addY': S.modal = { type: 'yeshiva' }; renderModal(); break;
@@ -891,7 +935,7 @@ document.addEventListener('click', async (ev) => {
         const em = document.getElementById('inviteEmail').value.trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('כתובת מייל לא תקינה');
         if (em === S.user.email.toLowerCase()) return toast('זו הכתובת שלך 🙂');
-        await S.store.set(`invites/${em}`, { householdId: S.hhId, invitedByUid: S.user.uid, invitedByName: userName(), at: S.store.now() });
+        await S.store.set(`invites/${em}`, { householdId: S.hhId, invitedByUid: S.user.uid, invitedByName: userName(), invitedByEmail: (S.user.email || '').toLowerCase(), at: S.store.now() });
         await hhUpdate({ invited: UNION(em) });
         toast('נשמר. שלחו לבן/בת הזוג את הקישור לאתר'); break;
       }

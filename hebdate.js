@@ -12,7 +12,8 @@ const clean = (s) => String(s || '').replace(/[\u0591-\u05C7]/g, '').replace(/[�
 
 let TABLE = null; // "5787|Shevat|18" -> "2027-01-26"
 const fmt = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-function parts(d) { const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value])); return { y: +p.year, m: p.month, d: +p.day }; }
+const CANON = { tishrei: 'Tishri', cheshvan: 'Heshvan', marcheshvan: 'Heshvan', tammuz: 'Tamuz', iyyar: 'Iyar', 'adar 1': 'Adar I', 'adar 2': 'Adar II' };
+function parts(d) { const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value])); const m0 = p.month.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return { y: +p.year, m: CANON[m0.toLowerCase()] || m0, d: +p.day }; }
 function build() {
   TABLE = new Map();
   const start = Date.UTC(2025, 8, 1); const end = Date.UTC(2029, 8, 30);
@@ -22,16 +23,16 @@ function build() {
 export function hebrewToIso(text, fromIso = new Date().toISOString().slice(0, 10)) {
   if (!TABLE) build();
   let s = clean(text).replace(/^(יום\s+\S+\s*,?\s*)/, '');
-  // שנה
-  let year = null;
-  const ym = s.match(/(?:ה)?תש[א-ת]{1,2}$|\b57\d\d\b/);
-  if (ym) { const y = ym[0]; year = /^\d/.test(y) ? +y : 5000 + gem(y.replace(/^ה(?=תש)/, '')); s = s.slice(0, ym.index).trim(); }
-  // חודש
+  // חודש (לפני השנה – אחרת "תשרי" מזוהה בטעות כשנה)
   let month = null;
   for (const [he, en] of MONTHS.slice().sort((a, b) => b[0].length - a[0].length)) {
-    const re = new RegExp(`(?:^|\\s)ב?${he.replace(' ', '\\s*')}(?:\\s|$)`);
-    const mm = s.match(re); if (mm) { month = en; s = (s.slice(0, mm.index) + ' ' + s.slice(mm.index + mm[0].length)).trim(); break; }
+    const re = new RegExp(`(?:^|\\s)ב?${he.replace(' ', '\\s*')}(?=\\s|$)`);
+    const mm = s.match(re); if (mm) { month = en; s = (s.slice(0, mm.index) + ' ' + s.slice(mm.index + mm[0].length)).replace(/\s+/g, ' ').trim(); break; }
   }
+  // שנה
+  let year = null;
+  const ym = s.match(/(?:^|\s)ה?(תש[א-ת]{1,2})$|(?:^|\s)(57\d\d)$/);
+  if (ym) { year = ym[2] ? +ym[2] : 5000 + gem(ym[1]); s = s.slice(0, ym.index).trim(); }
   if (!month) return null;
   // יום
   const dm = s.match(/\d{1,2}|[א-ת]{1,3}/); if (!dm) return null;
