@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798053134';
-import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798053134';
-import { validateShared } from './moderation.js?v=1798053134';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798053134';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798053134';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798053410';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798053410';
+import { validateShared } from './moderation.js?v=1798053410';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798053410';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798053410';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
@@ -535,6 +535,10 @@ async function initMap() {
       S.gmap = { map, host, markers: [], info: new google.maps.InfoWindow() };
       S.store.update(`stats/maps-${monthKey()}`, { count: INC(1), month: monthKey() }).catch(() => {});
       S.mapsCount = (S.mapsCount || 0) + 1;
+      if (S.mapsCount >= MAPS_ALERT_AT) {
+        // התראה למנהל (פעם אחת בחודש – מזהה קבוע; ניסיון חוזר נדחה ע"י חוקי האבטחה)
+        S.store.set(`feedback/maps-alert-${monthKey()}`, { kind: 'התראת מערכת', text: `מפת Google נפתחה ${S.mapsCount.toLocaleString('he-IL')} פעמים החודש, מתוך ${MAPS_MONTHLY_LIMIT.toLocaleString('he-IL')} החינמיות. ב-${MAPS_MONTHLY_LIMIT.toLocaleString('he-IL')} האתר יעבור אוטומטית למפה החלופית עד ה-1 בחודש, בלי תשלום.`, anonymous: true, at: S.store.now(), status: 'חדש' }).catch(() => {});
+      }
     }
     box.innerHTML = ''; box.appendChild(S.gmap.host);
     refreshGoogleMarkers(true);
