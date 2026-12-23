@@ -1,6 +1,6 @@
 {
- "scannedAt": "2026-12-23T21:00:00+02:00",
- "note": "אירועי רישום לכיתה ט' תשפ\"ח שנאספו מדפי הרישום הרשמיים של הישיבות. מתעדכן אוטומטית כל 3 ימים.",
+ "scannedAt": "2026-12-23T21:40:00+02:00",
+ "note": "אירועי רישום לכיתה ט' תשפ\"ח שנאספו מדפי הרישום הרשמיים של הישיבות ומאתר הישיבות התיכוניות (yeshivot.co.il). מתעדכן אוטומטית כל 3 ימים.",
  "scanned": [
   {
    "yeshivaId": "karmei-katif",
@@ -68,7 +68,8 @@
   {
    "yeshivaId": "neve-herzog",
    "url": "https://rishum.app/neveherzog",
-   "status": "no-dates"
+   "status": "ok",
+   "detail": "פורסם רק מועד פתיחת טופס הרישום"
   },
   {
    "yeshivaId": "ohel-shlomo",
@@ -117,9 +118,115 @@
    "yeshivaId": "orot-yehuda",
    "url": "http://www.orotyehuda.org.il/",
    "status": "unreachable"
+  },
+  {
+   "yeshivaId": "shavey-hevron",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "ok",
+   "detail": "מתוך אתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "tzvia-eilat",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "ok",
+   "detail": "מתוך אתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "tzur-levavi",
+   "url": "https://orotniel.co.il/tzurlevavi",
+   "status": "no-dates",
+   "detail": "הדף מציג עדיין מועדי ראיונות של השנה שעברה"
+  },
+  {
+   "yeshivaId": "susya",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "yehoyada",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "tzvia-dimona",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "regavim-negev",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "hadarom",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "kol-mevaser",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "yashlatz",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
+  },
+  {
+   "yeshivaId": "netiv-meir",
+   "url": "https://yeshivot.co.il/open-days/",
+   "status": "no-dates",
+   "detail": "לא נמצא דף רישום רשמי; נבדק באתר הישיבות התיכוניות"
   }
  ],
  "events": [
+  {
+   "yeshivaId": "yatmal",
+   "type": "ערב הורים",
+   "audience": "תלמידים והורים",
+   "date": "2026-11-25",
+   "startTime": "19:15",
+   "notes": "ערב היכרות לעולים לז' ולט' (ט\"ו בכסלו)",
+   "link": "https://yatmal.co.il/",
+   "source": "https://yatmal.co.il/"
+  },
+  {
+   "yeshivaId": "makor-chaim",
+   "type": "ערב הורים",
+   "audience": "תלמידים והורים",
+   "date": "2026-12-21",
+   "startTime": "20:00",
+   "notes": "ערב היכרות 1 (י\"א בטבת) בקריית החינוך נווה דניאל. אין צורך בהרשמה.",
+   "link": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/",
+   "source": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/"
+  },
+  {
+   "yeshivaId": "ner-tamid",
+   "type": "ערב הורים",
+   "audience": "תלמידים והורים",
+   "date": "2026-12-22",
+   "notes": "ערב היכרות לבנים ולהורים (י\"ב בטבת)",
+   "link": "https://ybanertamid.org.il/course/%d7%a8%d7%99%d7%a9%d7%95%d7%9d-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94/",
+   "source": "https://ybanertamid.org.il/course/%d7%a8%d7%99%d7%a9%d7%95%d7%9d-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94/"
+  },
+  {
+   "yeshivaId": "tzvia-eilat",
+   "type": "שבת חשיפה",
+   "audience": "תלמידים",
+   "date": "2026-12-24",
+   "endDate": "2026-12-27",
+   "notes": "שבת היכרות פרשת ויחי, חמישי עד ראשון (י\"ד–י\"ז בטבת). לתלמידי ח' שלא השתתפו בימי ההיכרות הקודמים. מספר המקומות מוגבל.",
+   "link": "https://rishum.app/yzvia-eilat",
+   "source": "https://yeshivot.co.il/event/%d7%a9%d7%91%d7%aa-%d7%94%d7%99%d7%9b%d7%a8%d7%95%d7%aa-%d7%a4%d7%a8%d7%a9%d7%aa-%d7%95%d7%99%d7%97%d7%99-%d7%97%d7%9e%d7%99%d7%a9%d7%99-%d7%a8%d7%90%d7%a9%d7%95%d7%9f/",
+   "needsReg": true
+  },
   {
    "yeshivaId": "karmei-katif",
    "type": "מפגש זום",
@@ -131,44 +238,22 @@
    "source": "https://ytkk.org/rishum/"
   },
   {
-   "yeshivaId": "karmei-katif",
-   "type": "מפגש זום",
+   "yeshivaId": "makor-chaim",
+   "type": "ערב הורים",
    "audience": "תלמידים והורים",
-   "date": "2027-01-05",
-   "startTime": "21:00",
-   "notes": "זום היכרות 2 עם ראש הישיבה",
-   "link": "https://edu-il.zoom.us/j/6537822929",
-   "source": "https://ytkk.org/rishum/"
+   "date": "2026-12-28",
+   "startTime": "20:00",
+   "notes": "ערב היכרות 2 (י\"ח בטבת) בקריית החינוך נווה דניאל. אין צורך בהרשמה. ראיונות ומבחן בגמרא (סוכה ב.–ד:) יחלו בסוף שבט.",
+   "link": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/",
+   "source": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/"
   },
   {
-   "yeshivaId": "karmei-katif",
-   "type": "ראיון",
-   "audience": "תלמידים",
-   "date": "2027-01-31",
-   "notes": "יום ראיונות 1 – לאחר מילוי שאלון, בתיאום במייל",
-   "link": "https://ytkk.org/rishum/",
-   "source": "https://ytkk.org/rishum/",
-   "needsReg": true
-  },
-  {
-   "yeshivaId": "karmei-katif",
-   "type": "ראיון",
-   "audience": "תלמידים",
-   "date": "2027-02-07",
-   "notes": "יום ראיונות 2 – בתיאום במייל",
-   "link": "https://ytkk.org/rishum/",
-   "source": "https://ytkk.org/rishum/",
-   "needsReg": true
-  },
-  {
-   "yeshivaId": "karmei-katif",
-   "type": "ראיון",
-   "audience": "תלמידים",
-   "date": "2027-02-14",
-   "notes": "יום ראיונות 3 – בתיאום במייל",
-   "link": "https://ytkk.org/rishum/",
-   "source": "https://ytkk.org/rishum/",
-   "needsReg": true
+   "yeshivaId": "neve-herzog",
+   "type": "אחר",
+   "date": "2027-01-03",
+   "notes": "פתיחת טופס הרישום של הישיבה (רישומון) לתשפ\"ח",
+   "link": "https://rishum.app/neveherzog",
+   "source": "https://rishum.app/neveherzog"
   },
   {
    "yeshivaId": "mitzpe-ramon",
@@ -193,14 +278,34 @@
    "needsReg": true
   },
   {
-   "yeshivaId": "hineni-netivot",
-   "type": "יום חשיפה",
+   "yeshivaId": "karmei-katif",
+   "type": "מפגש זום",
    "audience": "תלמידים והורים",
-   "date": "2027-01-24",
-   "startTime": "17:00",
-   "notes": "יום היכרות (ט\"ז בשבט), בית דביר, רח' אבוחצירה, נתיבות",
-   "link": "https://ythn.org/visit/",
-   "source": "https://ythn.org/visit/",
+   "date": "2027-01-05",
+   "startTime": "21:00",
+   "notes": "זום היכרות 2 עם ראש הישיבה",
+   "link": "https://edu-il.zoom.us/j/6537822929",
+   "source": "https://ytkk.org/rishum/"
+  },
+  {
+   "yeshivaId": "shavey-hevron",
+   "type": "ערב הורים",
+   "audience": "הורים",
+   "date": "2027-01-06",
+   "startTime": "18:15",
+   "notes": "ערב חשיפה להורים (כ\"ז בטבת). תלמידים שמעוניינים מוזמנים להצטרף.",
+   "link": "https://forms.gle/YBiAqiJJcvWj5vMJ7",
+   "source": "https://yeshivot.co.il/event/%d7%a2%d7%a8%d7%91-%d7%97%d7%a9%d7%99%d7%a4%d7%94-2/",
+   "needsReg": true
+  },
+  {
+   "yeshivaId": "ner-tamid",
+   "type": "מבחן / יום מיון",
+   "audience": "תלמידים",
+   "date": "2027-01-10",
+   "notes": "ערב ראיונות ומבחנים 1 (ב' בשבט)",
+   "link": "https://forms.gle/x3feeZF7ZVdptjRJ6",
+   "source": "https://ybanertamid.org.il/course/%d7%a8%d7%99%d7%a9%d7%95%d7%9d-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94/",
    "needsReg": true
   },
   {
@@ -227,6 +332,29 @@
    "needsReg": true
   },
   {
+   "yeshivaId": "shavey-hevron",
+   "type": "מבחן / יום מיון",
+   "audience": "תלמידים",
+   "date": "2027-01-18",
+   "startTime": "09:00",
+   "endTime": "16:00",
+   "notes": "יום היכרות ומבחנים (י' בשבט): היכרות עם הישיבה, מבחן בגמרא וראיון אישי. נרשמים לאחד המועדים.",
+   "link": "https://tickchak.co.il/117651",
+   "source": "https://yeshivot.co.il/event/%d7%99%d7%9e%d7%99-%d7%94%d7%9b%d7%99%d7%a8%d7%95%d7%aa-%d7%95%d7%9e%d7%91%d7%97%d7%a0%d7%99%d7%9d-2/",
+   "needsReg": true
+  },
+  {
+   "yeshivaId": "hineni-netivot",
+   "type": "יום חשיפה",
+   "audience": "תלמידים והורים",
+   "date": "2027-01-24",
+   "startTime": "17:00",
+   "notes": "יום היכרות (ט\"ז בשבט), בית דביר, רח' אבוחצירה, נתיבות",
+   "link": "https://ythn.org/visit/",
+   "source": "https://ythn.org/visit/",
+   "needsReg": true
+  },
+  {
    "yeshivaId": "shaalvim",
    "type": "ערב הורים",
    "audience": "הורים",
@@ -237,42 +365,25 @@
    "source": "https://tofes.rishum.co.il/shaalvimyt/"
   },
   {
-   "yeshivaId": "makor-chaim",
-   "type": "ערב הורים",
-   "audience": "תלמידים והורים",
-   "date": "2026-12-21",
-   "startTime": "20:00",
-   "notes": "ערב היכרות 1 (י\"א בטבת) בקריית החינוך נווה דניאל. אין צורך בהרשמה.",
-   "link": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/",
-   "source": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/"
-  },
-  {
-   "yeshivaId": "makor-chaim",
-   "type": "ערב הורים",
-   "audience": "תלמידים והורים",
-   "date": "2026-12-28",
-   "startTime": "20:00",
-   "notes": "ערב היכרות 2 (י\"ח בטבת) בקריית החינוך נווה דניאל. אין צורך בהרשמה. ראיונות ומבחן בגמרא (סוכה ב.–ד:) יחלו בסוף שבט.",
-   "link": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/",
-   "source": "https://makor-c.org/%d7%94%d7%a8%d7%a9%d7%9e%d7%94-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94-%d7%aa%d7%a9%d7%a4%d7%97/"
-  },
-  {
-   "yeshivaId": "ner-tamid",
-   "type": "ערב הורים",
-   "audience": "תלמידים והורים",
-   "date": "2026-12-22",
-   "notes": "ערב היכרות לבנים ולהורים (י\"ב בטבת)",
-   "link": "https://ybanertamid.org.il/course/%d7%a8%d7%99%d7%a9%d7%95%d7%9d-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94/",
-   "source": "https://ybanertamid.org.il/course/%d7%a8%d7%99%d7%a9%d7%95%d7%9d-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94/"
-  },
-  {
-   "yeshivaId": "ner-tamid",
+   "yeshivaId": "shavey-hevron",
    "type": "מבחן / יום מיון",
    "audience": "תלמידים",
-   "date": "2027-01-10",
-   "notes": "ערב ראיונות ומבחנים 1 (ב' בשבט)",
-   "link": "https://forms.gle/x3feeZF7ZVdptjRJ6",
-   "source": "https://ybanertamid.org.il/course/%d7%a8%d7%99%d7%a9%d7%95%d7%9d-%d7%9c%d7%99%d7%a9%d7%99%d7%91%d7%94/",
+   "date": "2027-01-28",
+   "startTime": "09:00",
+   "endTime": "16:00",
+   "notes": "יום היכרות ומבחנים (כ' בשבט): היכרות עם הישיבה, מבחן בגמרא וראיון אישי. נרשמים לאחד המועדים.",
+   "link": "https://tickchak.co.il/117651",
+   "source": "https://yeshivot.co.il/event/%d7%99%d7%9e%d7%99-%d7%94%d7%9b%d7%99%d7%a8%d7%95%d7%aa-%d7%95%d7%9e%d7%91%d7%97%d7%a0%d7%99%d7%9d-2/",
+   "needsReg": true
+  },
+  {
+   "yeshivaId": "karmei-katif",
+   "type": "ראיון",
+   "audience": "תלמידים",
+   "date": "2027-01-31",
+   "notes": "יום ראיונות 1 – לאחר מילוי שאלון, בתיאום במייל",
+   "link": "https://ytkk.org/rishum/",
+   "source": "https://ytkk.org/rishum/",
    "needsReg": true
   },
   {
@@ -286,6 +397,50 @@
    "needsReg": true
   },
   {
+   "yeshivaId": "shavey-hevron",
+   "type": "מבחן / יום מיון",
+   "audience": "תלמידים",
+   "date": "2027-02-02",
+   "startTime": "09:00",
+   "endTime": "16:00",
+   "notes": "יום היכרות ומבחנים (כ\"ה בשבט): היכרות עם הישיבה, מבחן בגמרא וראיון אישי. נרשמים לאחד המועדים.",
+   "link": "https://tickchak.co.il/117651",
+   "source": "https://yeshivot.co.il/event/%d7%99%d7%9e%d7%99-%d7%94%d7%9b%d7%99%d7%a8%d7%95%d7%aa-%d7%95%d7%9e%d7%91%d7%97%d7%a0%d7%99%d7%9d-2/",
+   "needsReg": true
+  },
+  {
+   "yeshivaId": "karmei-katif",
+   "type": "ראיון",
+   "audience": "תלמידים",
+   "date": "2027-02-07",
+   "notes": "יום ראיונות 2 – בתיאום במייל",
+   "link": "https://ytkk.org/rishum/",
+   "source": "https://ytkk.org/rishum/",
+   "needsReg": true
+  },
+  {
+   "yeshivaId": "shavey-hevron",
+   "type": "מבחן / יום מיון",
+   "audience": "תלמידים",
+   "date": "2027-02-09",
+   "startTime": "09:00",
+   "endTime": "16:00",
+   "notes": "יום היכרות ומבחנים (ב' באדר א'): היכרות עם הישיבה, מבחן בגמרא וראיון אישי. נרשמים לאחד המועדים.",
+   "link": "https://tickchak.co.il/117651",
+   "source": "https://yeshivot.co.il/event/%d7%99%d7%9e%d7%99-%d7%94%d7%9b%d7%99%d7%a8%d7%95%d7%aa-%d7%95%d7%9e%d7%91%d7%97%d7%a0%d7%99%d7%9d-2/",
+   "needsReg": true
+  },
+  {
+   "yeshivaId": "karmei-katif",
+   "type": "ראיון",
+   "audience": "תלמידים",
+   "date": "2027-02-14",
+   "notes": "יום ראיונות 3 – בתיאום במייל",
+   "link": "https://ytkk.org/rishum/",
+   "source": "https://ytkk.org/rishum/",
+   "needsReg": true
+  },
+  {
    "yeshivaId": "neve-shmuel",
    "type": "מבחן / יום מיון",
    "audience": "תלמידים",
@@ -294,16 +449,6 @@
    "notes": "יום מבחנים כללי לכל הנרשמים (י\"ד באדר א') בבית המדרש. ראיונות לתלמידים רחוקים באותו יום.",
    "link": "https://www.neveshmuel.org.il/?page_id=3449",
    "source": "https://www.neveshmuel.org.il/?page_id=3449"
-  },
-  {
-   "yeshivaId": "yatmal",
-   "type": "ערב הורים",
-   "audience": "תלמידים והורים",
-   "date": "2026-11-25",
-   "startTime": "19:15",
-   "notes": "ערב היכרות לעולים לז' ולט' (ט\"ו בכסלו)",
-   "link": "https://yatmal.co.il/",
-   "source": "https://yatmal.co.il/"
   }
  ]
 }

@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798053750';
-import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798053750';
-import { validateShared } from './moderation.js?v=1798053750';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798053750';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798053750';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798054370';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798054370';
+import { validateShared } from './moderation.js?v=1798054370';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798054370';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798054370';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
@@ -227,7 +227,7 @@ async function loadAutoEvents() {
 function scanLine(y) {
   const sc = S.autoMeta?.scanned?.find((x) => x.yeshivaId === y.id); if (!sc) return '';
   const when = S.autoMeta.scannedAt ? fmtDate(S.autoMeta.scannedAt.slice(0, 10)) : '';
-  const txt = { ok: 'דף הרישום נסרק', 'no-dates': 'דף הרישום נסרק ולא פורסמו בו עדיין תאריכים', unreachable: 'אתר הישיבה לא היה זמין בסריקה האחרונה' }[sc.status] || 'נסרק';
+  const txt = { ok: 'נסרק', 'no-dates': 'נבדק – לא פורסמו עדיין תאריכים', unreachable: 'אתר הישיבה לא היה זמין בסריקה האחרונה' }[sc.status] || 'נסרק';
   return `<div class="tiny muted" style="margin-top:8px;border-top:1px solid var(--line);padding-top:6px">🔄 ${txt}${sc.detail ? ` (${esc(sc.detail)})` : ''} · ${when} · <a href="${esc(safeUrl(sc.url) || '#')}" target="_blank" rel="noopener">לדף</a></div>`;
 }
 function mergeEvents() {
@@ -293,7 +293,7 @@ function render() {
 function renderMain() {
   const m = document.getElementById('main'); if (!m) return;
   if (S.map) { S.map.remove(); S.map = null; }
-  if (S.tab === 'map' && S.gmap && document.getElementById('gmapHost') && S.mapMode === 'google') { refreshGoogleMarkers(); return; }
+
   if (S.tab === 'list') m.innerHTML = viewList();
   else if (S.tab === 'map') { m.innerHTML = viewMap(); setTimeout(initMap, 0); }
   else if (S.tab === 'calendar') m.innerHTML = viewCalendar();
@@ -315,6 +315,19 @@ function scheduleRerender() {
 
 // ================= רשימה =================
 function nextEventFor(yid) { const t = todayStr(); return S.events.filter((e) => e.yeshivaId === yid && (e.endDate || e.date) >= t).sort((a, b) => a.date.localeCompare(b.date))[0]; }
+const matchesQ = (y, q) => !q || `${y.name} ${y.city} ${y.region} ${arr(y.tracks).join(' ')} ${arr(y.tags).join(' ')} ${arr(y.style).join(' ')}`.includes(q);
+// למפה: הישיבות שעוברות את הסינון + ישיבות שהוסרו מהרשימה האישית (יוצגו באפור)
+function mapItems() {
+  const q = S.f.q.trim();
+  return [...S.yeshivot.filter((y) => isRemoved(y) && matchesQ(y, q)).map((y) => ({ y, removed: true })), ...filtered().map((y) => ({ y, removed: false }))].filter((x) => x.y.lat != null && x.y.lng != null);
+}
+const GRAY = '#b5babd';
+function mapCountText() { const it = mapItems(); const a = it.filter((x) => !x.removed).length; const r = it.length - a; return `${a === 1 ? 'ישיבה אחת' : a + ' ישיבות'} במפה${r ? ` · ${r} שהסרתם (באפור)` : ''}${S.f.q.trim() ? ' · לפי החיפוש' : ''}`; }
+function mapPopup(y, removed) { const tv = travel(y); return `<div dir="rtl" style="min-width:180px;font-family:Rubik,sans-serif"><b>${esc(y.name)}</b><div style="font-size:12px;color:#5f6f76">${esc(y.city)}</div>${removed ? '<div style="font-size:12px;color:#8a5a00;margin-top:2px">הוסרה מהרשימה שלכם</div>' : ''}<div style="margin:4px 0">🚗 ${fmtMin(tv.car)} · 🚌 ${fmtMin(tv.transit)}</div><button class="btn sm pri" style="margin-top:6px" data-open="${esc(y.id)}">לפרטים</button></div>`; }
+function refreshMapMarkers(fit) {
+  const c = document.getElementById('mapCount'); if (c) c.textContent = mapCountText();
+  if (S.mapMode === 'google' && S.gmap) refreshGoogleMarkers(fit); else if (S.map) drawLeafletMarkers(fit);
+}
 function filtered() {
   const f = S.f; const q = f.q.trim();
   const list = S.yeshivot.filter((y) => {
@@ -322,7 +335,7 @@ function filtered() {
     if (f.mark === 'toCheck' && !mark(y, 'toCheck')) return false;
     if (f.mark === 'checked' && !mark(y, 'checked')) return false;
     if (f.mark === 'none' && (mark(y, 'toCheck') || mark(y, 'checked'))) return false;
-    if (q && !`${y.name} ${y.city} ${y.region} ${arr(y.tracks).join(' ')} ${arr(y.tags).join(' ')} ${arr(y.style).join(' ')}`.includes(q)) return false;
+    if (!matchesQ(y, q)) return false;
     if (f.dorm === 'מלאה' && !String(y.dorm).includes('מלאה')) return false;
     if (f.dorm === 'חלקית' && !String(y.dorm).includes('חלקית')) return false;
     if (f.region && y.region !== f.region) return false;
@@ -531,13 +544,15 @@ function evRow(e, past, inSheet) {
       ${e.notes ? `<div class="tiny muted">${esc(e.notes)}</div>` : ''}
       <div class="row" style="margin-top:6px">${safeUrl(e.link) ? `<a class="btn sm" href="${esc(safeUrl(e.link))}" target="_blank" rel="noopener">🔗 קישור</a>` : ''}${!past ? calButtons(calEv) : ''}
         ${e.auto ? '' : `<button class="btn ghost sm" data-act="editEv" data-id="${esc(e.id)}">✏️</button>`}</div>
-      ${e.auto ? `<div class="tiny muted">🔄 נאסף אוטומטית מ<a href="${esc(safeUrl(e.source) || '#')}" target="_blank" rel="noopener">אתר הישיבה</a>${S.autoMeta?.scannedAt ? ` · נבדק ${fmtDate(S.autoMeta.scannedAt.slice(0, 10))}` : ''}</div>` : e.createdBy ? `<div class="tiny muted">נוסף ע"י ${esc(e.createdBy)}</div>` : ''}
+      ${e.auto ? `<div class="tiny muted">🔄 נאסף אוטומטית מ<a href="${esc(safeUrl(e.source) || '#')}" target="_blank" rel="noopener">${/yeshivot\.co\.il/.test(e.source || '') ? 'אתר הישיבות התיכוניות' : 'אתר הישיבה'}</a>${S.autoMeta?.scannedAt ? ` · נבדק ${fmtDate(S.autoMeta.scannedAt.slice(0, 10))}` : ''}</div>` : e.createdBy ? `<div class="tiny muted">נוסף ע"י ${esc(e.createdBy)}</div>` : ''}
     </div></div>`;
 }
 
 // ================= מפה =================
 function viewMap() {
-  return `<div class="legend">${Object.entries(DORM_COLOR).map(([k, c]) => `<span><span class="dot" style="background:${c}"></span>פנימייה ${k}</span>`).join('')}<span><span class="dot" style="background:#e63946"></span>${esc(home().name)} (בית)</span></div><div id="map"></div>${S.mapMode === 'osm' && !isDemo && MAPS_API_KEY ? `<div class="tiny muted" style="margin-top:6px">מוצגת מפה חלופית${S.gmapFailed ? '' : ' (הגענו למכסת מפות Google החודשית – Google תחזור ב-1 לחודש)'}.</div>` : ''}`;
+  return `<div class="toolbar" style="margin-bottom:8px"><div class="search"><span class="ic">🔍</span><input id="mapQ" placeholder="חיפוש במפה: שם ישיבה, יישוב, מגמה…" value="${esc(S.f.q)}"></div></div>
+  <div class="legend">${Object.entries(DORM_COLOR).map(([k, c]) => `<span><span class="dot" style="background:${c}"></span>פנימייה ${esc(k)}</span>`).join('')}<span><span class="dot" style="background:${GRAY}"></span>הסרתם מהרשימה</span><span><span class="dot" style="background:#e63946"></span>${esc(home().name)} (בית)</span></div>
+  <div id="mapCount" class="tiny muted" style="margin:0 2px 6px">${mapCountText()}</div><div id="map"></div>${S.mapMode === 'osm' && !isDemo && MAPS_API_KEY ? `<div class="tiny muted" style="margin-top:6px">מוצגת מפה חלופית${S.gmapFailed ? '' : ' (הגענו למכסת מפות Google החודשית – Google תחזור ב-1 לחודש)'}.</div>` : ''}`;
 }
 // מפה: Google Maps (עברית, אזור ישראל). מפה אחת לכל טעינת דף – כל יצירת מפה נספרת כטעינה לחיוב.
 // חודש החיוב והמכסות של Google Maps מתחלף לפי שעון החוף המערבי של ארה"ב, ולכן גם המונה שלנו
@@ -594,41 +609,44 @@ function refreshGoogleMarkers(fit) {
   const g = S.gmap; if (!g) return;
   const box = document.getElementById('map');
   if (box && g.host.parentNode !== box) { box.innerHTML = ''; box.appendChild(g.host); }
-  g.markers.forEach((m) => m.setMap(null)); g.markers = [];
-  const h = home(); const bounds = new google.maps.LatLngBounds();
-  const dot = (color, scale) => ({ path: google.maps.SymbolPath.CIRCLE, scale, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 });
+  g.markers.forEach((m) => m.setMap(null)); g.markers = []; g.info.close();
+  const h = home(); const bounds = new google.maps.LatLngBounds(); const q = S.f.q.trim();
+  const dot = (color, scale, op = 1) => ({ path: google.maps.SymbolPath.CIRCLE, scale, fillColor: color, fillOpacity: op, strokeColor: '#fff', strokeWeight: 2, strokeOpacity: op });
   const hm = new google.maps.Marker({ map: g.map, position: { lat: h.lat, lng: h.lng }, icon: dot('#e63946', 10), title: h.name, zIndex: 999 });
   hm.addListener('click', () => { g.info.setContent(`<div dir="rtl" style="font-family:Rubik,sans-serif">🏠 <b>${esc(h.name)}</b></div>`); g.info.open({ map: g.map, anchor: hm }); });
-  g.markers.push(hm); bounds.extend(hm.getPosition());
-  filtered().forEach((y) => {
-    if (y.lat == null || y.lng == null) return;
-    const tv = travel(y);
-    const mk = new google.maps.Marker({ map: g.map, position: { lat: y.lat, lng: y.lng }, icon: dot(DORM_COLOR[y.dorm] || '#555', 8), title: y.name });
-    mk.addListener('click', () => {
-      g.info.setContent(`<div dir="rtl" style="min-width:180px;font-family:Rubik,sans-serif"><b>${esc(y.name)}</b><div style="font-size:12px;color:#5f6f76">${esc(y.city)}</div><div style="margin:4px 0">🚗 ${fmtMin(tv.car)} · 🚌 ${fmtMin(tv.transit)}</div><button class="btn sm pri" style="margin-top:6px" data-open="${esc(y.id)}">לפרטים</button></div>`);
-      g.info.open({ map: g.map, anchor: mk });
-    });
+  g.markers.push(hm); if (!q) bounds.extend(hm.getPosition());
+  const items = mapItems(); let hits = 0; let last = null;
+  items.forEach(({ y, removed }) => {
+    const mk = new google.maps.Marker({ map: g.map, position: { lat: y.lat, lng: y.lng }, icon: removed ? dot(GRAY, 7, 0.75) : dot(DORM_COLOR[y.dorm] || '#555', 8), title: y.name, zIndex: removed ? 1 : 10 });
+    mk.addListener('click', () => { g.info.setContent(mapPopup(y, removed)); g.info.open({ map: g.map, anchor: mk }); });
     g.markers.push(mk);
-    if (Math.abs(y.lat - h.lat) < 1.2) bounds.extend(mk.getPosition());
+    if (q ? !removed || items.every((x) => x.removed) : !removed && Math.abs(y.lat - h.lat) < 1.2) { bounds.extend(mk.getPosition()); hits++; last = { mk, y, removed }; }
   });
-  if (fit) g.map.fitBounds(bounds, 30);
+  if (!fit || !hits) return;
+  if (q && hits === 1) { g.map.setCenter(last.mk.getPosition()); g.map.setZoom(12); g.info.setContent(mapPopup(last.y, last.removed)); g.info.open({ map: g.map, anchor: last.mk }); } else g.map.fitBounds(bounds, 40);
 }
 function initLeaflet() {
   if (!window.L || !document.getElementById('map')) { const m = document.getElementById('map'); if (m) m.innerHTML = '<div class="empty">המפה לא נטענה</div>'; return; }
   const h = home();
   const map = L.map('map').setView([h.lat, h.lng], 8); S.map = map;
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
-  L.circleMarker([h.lat, h.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e63946', fillOpacity: 1 }).addTo(map).bindTooltip(`🏠 ${esc(h.name)}`, { permanent: true, direction: 'top', offset: [0, -8] });
-  const pts = [[h.lat, h.lng]];
-  filtered().forEach((y) => {
-    if (y.lat == null || y.lng == null) return;
-    pts.push([y.lat, y.lng]); const tv = travel(y);
-    const mk = L.circleMarker([y.lat, y.lng], { radius: 9, color: '#fff', weight: 2, fillColor: DORM_COLOR[y.dorm] || '#555', fillOpacity: 0.95 }).addTo(map);
-    mk.bindPopup(`<div style="min-width:180px"><b>${esc(y.name)}</b><div style="font-size:12px;color:#5f6f76">${esc(y.city)}</div><div style="margin:4px 0">🚗 ${fmtMin(tv.car)} · 🚌 ${fmtMin(tv.transit)}</div><button class="btn sm pri" style="margin-top:6px" data-open="${esc(y.id)}">לפרטים</button></div>`);
-    mk.bindTooltip(esc(y.city), { direction: 'top', offset: [0, -6] });
+  S.mapLayer = L.layerGroup().addTo(map);
+  drawLeafletMarkers(true);
+}
+function drawLeafletMarkers(fit) {
+  const map = S.map; if (!map || !S.mapLayer) return; S.mapLayer.clearLayers();
+  const h = home(); const q = S.f.q.trim(); const pts = [];
+  L.circleMarker([h.lat, h.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e63946', fillOpacity: 1 }).addTo(S.mapLayer).bindTooltip(`🏠 ${esc(h.name)}`, { permanent: true, direction: 'top', offset: [0, -8] });
+  if (!q) pts.push([h.lat, h.lng]);
+  const items = mapItems(); let last = null;
+  items.forEach(({ y, removed }) => {
+    const mk = L.circleMarker([y.lat, y.lng], removed ? { radius: 7, color: '#fff', weight: 2, fillColor: GRAY, fillOpacity: 0.8 } : { radius: 9, color: '#fff', weight: 2, fillColor: DORM_COLOR[y.dorm] || '#555', fillOpacity: 0.95 }).addTo(S.mapLayer);
+    mk.bindPopup(mapPopup(y, removed)); mk.bindTooltip(esc(y.city), { direction: 'top', offset: [0, -6] });
+    if (removed) mk.bringToBack();
+    if (q ? !removed || items.every((x) => x.removed) : !removed && Math.abs(y.lat - h.lat) < 1.2) { pts.push([y.lat, y.lng]); last = mk; }
   });
-  const near = pts.filter((p) => Math.abs(p[0] - h.lat) < 1.2);
-  map.fitBounds(L.latLngBounds(near.length > 1 ? near : pts), { padding: [20, 20] });
+  if (!fit || !pts.length) return;
+  if (q && pts.length === 1) { map.setView(pts[0], 12); last.openPopup(); } else map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 13 });
 }
 
 // ================= לוח זמנים =================
@@ -963,6 +981,7 @@ document.addEventListener('input', (ev) => {
     else { out.textContent = 'לא זוהה. כתבו יום וחודש, למשל: כ״ה טבת'; out.style.color = ''; }
     return;
   }
+  if (ev.target.id === 'mapQ') { S.f.q = ev.target.value; clearTimeout(S.mapQT); S.mapQT = setTimeout(() => refreshMapMarkers(true), 250); return; }
   if (ev.target.id === 'q') { S.f.q = ev.target.value; const pos = ev.target.selectionStart; renderMain(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(pos, pos); }
 });
 document.addEventListener('change', (ev) => {
