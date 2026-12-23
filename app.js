@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798054370';
-import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798054370';
-import { validateShared } from './moderation.js?v=1798054370';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798054370';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798054370';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798055342';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798055342';
+import { validateShared } from './moderation.js?v=1798055342';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798055342';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798055342';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
@@ -53,11 +53,11 @@ const userName = () => S.user?.displayName || S.user?.email || '';
 const yName = (id) => S.yeshivot.find((y) => y.id === id)?.name || '';
 const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
-function ask(message, { okText = 'אישור', danger = false } = {}) {
+function ask(message, { okText = 'אישור', danger = false, noText = 'ביטול' } = {}) {
   return new Promise((resolve) => {
     const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.style.zIndex = 120;
     bg.innerHTML = `<div class="modal" style="max-width:420px"><div style="margin-bottom:12px;white-space:pre-wrap">${esc(message)}</div>
-      <div class="actions"><button class="btn ${danger ? 'danger' : 'pri'}" data-k="ok">${esc(okText)}</button><button class="btn" data-k="no">ביטול</button></div></div>`;
+      <div class="actions"><button class="btn ${danger ? 'danger' : 'pri'}" data-k="ok">${esc(okText)}</button><button class="btn" data-k="no">${esc(noText)}</button></div></div>`;
     bg.addEventListener('click', (e) => { e.stopPropagation(); const k = e.target.closest('[data-k]')?.dataset.k; if (k === 'ok') { bg.remove(); resolve(true); } else if (k === 'no' || e.target === bg) { bg.remove(); resolve(false); } });
     document.body.appendChild(bg);
   });
@@ -165,7 +165,7 @@ async function boot() {
   S.store = await createStore();
   S.store.onAuth(async (u) => {
     S.unsub.forEach((f) => f && f()); S.unsub = []; S.ready = false;
-    S.user = u; S.me = null; S.hh = null; S.hhId = null;
+    S.user = u; S.me = null; S.hh = null; S.hhId = null; S.joinNotice = null; S.inviteBusy = false;
     if (!u) return renderLogin();
     try { await afterLogin(); } catch (e) { console.error(e); $app.innerHTML = `<div class="login"><div class="box"><h2>שגיאה בטעינה</h2><div class="muted small">${esc(e.code || e.message)}</div><button class="gbtn" id="out">התנתקות</button></div></div>`; document.getElementById('out').onclick = () => S.store.signOut(); }
   });
@@ -180,38 +180,66 @@ async function afterLogin() {
   else await S.store.update(`users/${u.uid}`, { lastSeen: now, visits: INC(1), name: u.displayName || me.name || '', photo: u.photoURL || '' });
   let hid = me.householdId;
   if (!hid) {
-    hid = await S.store.add('households', { members: [u.uid], memberInfo: { [u.uid]: { name: u.displayName || email, email } }, home: DEFAULT_HOME, marks: {}, removed: {}, notesCount: 0, notesByY: {}, invited: [], createdAt: now });
+    // כניסה ראשונה: אם בן/בת הזוג כבר הזין את המייל הזה – מצרפים אוטומטית, בלי שאלות
+    const inv = await S.store.get(`invites/${email}`).catch(() => null);
+    if (inv?.householdId) {
+      try {
+        await S.store.update(`households/${inv.householdId}`, { members: UNION(u.uid), memberInfo: { [u.uid]: { name: u.displayName || email, email } } });
+        hid = inv.householdId;
+        S.joinNotice = { name: str(inv.invitedByName, 60), email: str(inv.invitedByEmail, 80) };
+        S.store.remove(`invites/${email}`).catch(() => {});
+      } catch (e) { console.warn('auto-join', e); }
+    }
+    if (!hid) hid = await S.store.add('households', newHousehold(u, email, now));
     await S.store.update(`users/${u.uid}`, { householdId: hid });
   }
   S.hhId = hid;
   subscribeAll();
-  checkInvite().catch((e) => console.warn('invite', e));
 }
-// הזמנת בן/בת זוג: תמיד בהסכמה מפורשת של המוזמן, גם אם כבר נכנס לאתר בעבר.
-async function checkInvite() {
+const newHousehold = (u, email, now) => ({ members: [u.uid], memberInfo: { [u.uid]: { name: u.displayName || email, email } }, home: DEFAULT_HOME, marks: {}, removed: {}, notesCount: 0, notesByY: {}, invited: [], createdAt: now });
+function switchHousehold(hid, msg) {
+  if (!isDemo) return location.reload();
+  S.unsub.forEach((f) => f && f()); S.unsub = []; S.ready = false; S.hh = null; S.notes = []; S.hhId = hid; subscribeAll(); if (msg) toast(msg);
+}
+// משתמש שכבר נכנס בעבר והוזמן ע"י בן/בת הזוג: בקשת סנכרון בלחיצה אחת (קופצת גם כשהאתר פתוח), ואז איחוד הנתונים של שניהם.
+async function checkInvite(inv) {
   const u = S.user; const email = (u.email || '').toLowerCase();
-  const inv = await S.store.get(`invites/${email}`);
-  if (!inv?.householdId) return;
+  if (!inv?.householdId || S.inviteBusy) return;
   if (inv.householdId === S.hhId) { S.store.remove(`invites/${email}`).catch(() => {}); return; }
-  for (let i = 0; i < 40 && !S.ready; i++) await new Promise((r) => setTimeout(r, 250));
-  if (S.user?.uid !== u.uid) return;
-  const who = [str(inv.invitedByName, 60), str(inv.invitedByEmail, 80)].filter(Boolean).join(' · ') || 'הורה אחר';
-  const ok = await ask(`התקבלה הזמנה להצטרף למשק בית:\n${who}\n\nאחרי ההצטרפות תראו שניכם את אותה רשימה אישית (הסרות וסימונים), את מקום המגורים ואת הרשמים הפרטיים זה של זה.\n\nאם אינכם מכירים את המזמין/ה – לחצו "ביטול".`, { okText: 'הצטרפות' });
-  if (!ok) { await S.store.remove(`invites/${email}`).catch(() => {}); return; }
-  const old = S.hh || {}; const solo = (old.members || []).length <= 1; const myNotes = solo ? [...S.notes] : [];
-  await S.store.update(`households/${inv.householdId}`, { members: UNION(u.uid), memberInfo: { [u.uid]: { name: u.displayName || email, email } } });
-  await S.store.update(`users/${u.uid}`, { householdId: inv.householdId });
-  await S.store.remove(`invites/${email}`).catch(() => {});
-  if (solo) {
-    // מעבירים למשק הבית המשותף את מה שנאסף עד עכשיו: סימונים חיוביים ורשמים
-    const marks = {}; Object.entries(old.marks || {}).forEach(([yid, m]) => { const t = {}; if (m?.toCheck) t.toCheck = true; if (m?.checked) t.checked = true; if (Object.keys(t).length) marks[yid] = t; });
-    const byY = {};
-    for (const n of myNotes) { const { id: _id, ...rest } = n; await S.store.add(`households/${inv.householdId}/notes`, rest); byY[n.yeshivaId] = (byY[n.yeshivaId] || 0) + 1; }
-    const patch = {}; if (Object.keys(marks).length) patch.marks = marks;
-    if (myNotes.length) { patch.notesCount = INC(myNotes.length); patch.notesByY = Object.fromEntries(Object.entries(byY).map(([k, v]) => [k, INC(v)])); }
-    if (Object.keys(patch).length) await S.store.update(`households/${inv.householdId}`, patch);
-  }
-  if (isDemo) { S.unsub.forEach((f) => f && f()); S.unsub = []; S.ready = false; S.hh = null; S.notes = []; S.hhId = inv.householdId; subscribeAll(); toast('הצטרפת למשק הבית'); } else location.reload();
+  S.inviteBusy = true;
+  try {
+    for (let i = 0; i < 40 && !S.ready; i++) await new Promise((r) => setTimeout(r, 250));
+    if (S.user?.uid !== u.uid) return;
+    const who = [str(inv.invitedByName, 60), str(inv.invitedByEmail, 80)].filter(Boolean).join(' · ') || 'הורה אחר';
+    const ok = await ask(`בקשת סנכרון מבן/בת הזוג:\n${who}\n\nאחרי האישור תהיה לשניכם רשימה אישית אחת: הסימונים, ההסרות והרשמים של שניכם יתאחדו.`, { okText: 'סנכרון', noText: 'לא עכשיו' });
+    if (!ok) { await S.store.remove(`invites/${email}`).catch(() => {}); return; }
+    const old = S.hh || {}; const solo = (old.members || []).length <= 1; const myNotes = solo ? [...S.notes] : [];
+    await S.store.update(`households/${inv.householdId}`, { members: UNION(u.uid), memberInfo: { [u.uid]: { name: u.displayName || email, email } } });
+    await S.store.update(`users/${u.uid}`, { householdId: inv.householdId });
+    await S.store.remove(`invites/${email}`).catch(() => {});
+    if (solo) {
+      // איחוד: סימונים חיוביים ורשמים של שניהם נשמרים; הסרה עוברת רק אם בן/בת הזוג לא סימן/ה את אותה ישיבה
+      const target = (await S.store.get(`households/${inv.householdId}`)) || {};
+      const marks = {}; Object.entries(old.marks || {}).forEach(([yid, m]) => { const t = {}; if (m?.toCheck) t.toCheck = true; if (m?.checked) t.checked = true; if (Object.keys(t).length) marks[yid] = t; });
+      const removed = {}; Object.entries(old.removed || {}).forEach(([yid, r]) => { const tm = target.marks?.[yid]; if (r && !target.removed?.[yid] && !tm?.toCheck && !tm?.checked && !marks[yid]) removed[yid] = { at: str(r.at, 40), by: str(r.by, 80) }; });
+      const byY = {};
+      for (const n of myNotes) { const { id: _id, ...rest } = n; await S.store.add(`households/${inv.householdId}/notes`, rest); byY[n.yeshivaId] = (byY[n.yeshivaId] || 0) + 1; }
+      const patch = {}; if (Object.keys(marks).length) patch.marks = marks; if (Object.keys(removed).length) patch.removed = removed;
+      if (myNotes.length) { patch.notesCount = INC(myNotes.length); patch.notesByY = Object.fromEntries(Object.entries(byY).map(([k, v]) => [k, INC(v)])); }
+      if (Object.keys(patch).length) await S.store.update(`households/${inv.householdId}`, patch);
+    }
+    switchHousehold(inv.householdId, 'הרשימות סונכרנו');
+  } finally { S.inviteBusy = false; }
+}
+async function leaveHousehold() {
+  const u = S.user; const email = (u.email || '').toLowerCase(); const old = S.hhId; const hh = S.hh || {};
+  if ((hh.members || []).length < 2) return;
+  if (!(await ask('לצאת ממשק הבית המשותף?\nתקבלו רשימה אישית חדשה ונפרדת. הרשמים והסימונים שנאספו עד עכשיו יישארו אצל בן/בת הזוג.', { okText: 'יציאה', danger: true }))) return;
+  const hid = await S.store.add('households', newHousehold(u, email, S.store.now()));
+  await S.store.update(`users/${u.uid}`, { householdId: hid });
+  await S.store.update(`households/${old}`, { members: (hh.members || []).filter((m) => m !== u.uid), memberInfo: { [u.uid]: null }, invited: arr(hh.invited).filter((e) => e !== email) });
+  S.joinNotice = null;
+  switchHousehold(hid, 'יצאת ממשק הבית');
 }
 // אירועים שנאספו אוטומטית מדפי הרישום של הישיבות (קובץ events-auto.json, מתעדכן כל 3 ימים)
 async function loadAutoEvents() {
@@ -245,6 +273,7 @@ function subscribeAll() {
   S.unsub.push(S.store.subscribe('log', (list) => { S.log = list.filter((l) => l && typeof l.at === 'string').map((l) => ({ ...l, by: str(l.by, 80), summary: str(l.summary, 300), yeshivaId: str(l.yeshivaId, 80), path: str(l.path, 120) })); done('log'); }, () => done('log')));
   S.unsub.push(S.store.subscribe('events', (list) => { S.dbEvents = list.map(normE).filter(Boolean); mergeEvents(); done('events'); }, () => done('events')));
   loadAutoEvents();
+  S.unsub.push(S.store.subscribeDoc(`invites/${(S.user.email || '').toLowerCase()}`, (d) => { if (d?.householdId) checkInvite(d).catch((e) => console.warn('invite', e)); }, () => {}));
   sub(`households/${S.hhId}/notes`, 'notes');
   S.unsub.push(S.store.subscribeDoc(`households/${S.hhId}`, (d) => { const hk = S.hh?.home && homeKey(); S.hh = d; done('hh'); if (S.ready && d && hk !== homeKey()) ensureHomeTimes(); }, () => done('hh')));
   if (isAdmin()) {
@@ -362,7 +391,7 @@ function viewList() {
   const f = S.f; const list = filtered();
   const sel = (key, opts, label) => `<select data-filter="${key}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${f[key] === v ? 'selected' : ''}>${esc(v === '' ? label : t)}</option>`).join('')}</select>`;
   const vis = S.yeshivot.filter((y) => !isRemoved(y));
-  return `${nationalBanner()}
+  return `${S.joinNotice ? `<div class="card small" style="background:var(--pri-soft);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="grow">👫 צורפת למשק הבית של <b>${esc(S.joinNotice.name || 'בן/בת הזוג')}</b>${S.joinNotice.email ? ` <span class="tiny muted" dir="ltr">${esc(S.joinNotice.email)}</span>` : ''}. הרשימה האישית והרשמים משותפים לשניכם.</div><button class="btn ghost sm" data-act="leaveHH">לא בן/בת הזוג שלי – יציאה</button><button class="btn sm" data-act="dismissJoin">הבנתי</button></div>` : ''}${nationalBanner()}
   ${!isSansanaHome() && S.timesBusy ? '<div class="card small">⏳ מחשב זמני נסיעה מ' + esc(home().name) + '…</div>' : ''}
   <div class="toolbar">
     <div class="search"><span class="ic">🔍</span><input id="q" placeholder="חיפוש לפי שם, יישוב, מגמה, מאפיין…" value="${esc(f.q)}"></div>
@@ -680,11 +709,12 @@ function viewHousehold() {
     <h2 class="sec">👫 משק הבית</h2>
     <div class="card">
       <div class="small" style="margin-bottom:8px">בני משק הבית רואים את אותה רשימה אישית: הסרות, סימוני "לבדיקה"/"נבדקה", מקום מגורים והרשמים הפרטיים.</div>
-      ${mem.map((uid) => `<div class="fam-row ${uid === S.user.uid ? 'me' : ''}"><div class="grow">${esc(info[uid]?.name || '')}${uid === S.user.uid ? ' <span class="tiny muted">(אני)</span>' : ''}<div class="tiny muted" dir="ltr" style="text-align:right">${esc(info[uid]?.email || '')}</div></div></div>`).join('')}
-      ${arr(hh.invited).filter((e) => !Object.values(info).some((i) => i.email === e)).map((e) => `<div class="fam-row"><div class="grow muted">${esc(e)} <span class="chip warn">ממתין לאישור ההצטרפות</span></div></div>`).join('')}
+      ${mem.filter((uid) => info[uid] || uid === S.user.uid).map((uid) => `<div class="fam-row ${uid === S.user.uid ? 'me' : ''}"><div class="grow">${esc(info[uid]?.name || '')}${uid === S.user.uid ? ' <span class="tiny muted">(אני)</span>' : ''}<div class="tiny muted" dir="ltr" style="text-align:right">${esc(info[uid]?.email || '')}</div></div></div>`).join('')}
+      ${arr(hh.invited).filter((e) => !Object.values(info).some((i) => i?.email === e)).map((e) => `<div class="fam-row"><div class="grow muted">${esc(e)} <span class="chip warn">ממתין לכניסה / לאישור הסנכרון</span></div></div>`).join('')}
+      ${mem.length > 1 ? `<div style="margin-top:10px"><button class="btn ghost sm" data-act="leaveHH">יציאה ממשק הבית המשותף</button></div>` : ''}
       ${mem.length < 2 ? `<div style="margin-top:10px"><label class="small">צירוף בן/בת זוג – כתובת הג'ימייל שלו/ה:</label>
         <div class="row" style="margin-top:4px"><input id="inviteEmail" class="inp grow" dir="ltr" placeholder="name@gmail.com"><button class="btn pri" data-act="invite">צירוף</button></div>
-        <div class="tiny muted" style="margin-top:4px">הקלידו את הכתובת בדיוק כפי שהיא בחשבון Google. אחרי הצירוף, שלחו לבן/בת הזוג את הקישור לאתר: בכניסה הבאה שלו/ה (גם אם כבר נכנס/ה בעבר) תופיע בקשת הצטרפות לאישור, והסימונים והרשמים שכבר נאספו יעברו למשק הבית המשותף.</div></div>` : ''}
+        <div class="tiny muted" style="margin-top:4px">הקלידו את הכתובת בדיוק כפי שהיא בחשבון Google, ושלחו לבן/בת הזוג את הקישור לאתר. אם עוד לא נכנס/ה לאתר – יצורף/תצורף אוטומטית בכניסה הראשונה. אם כבר נכנס/ה – תקפוץ אצלו/ה בקשת סנכרון, ובאישור הסימונים והרשמים של שניכם יתאחדו.</div></div>` : ''}
     </div>
 
     <h2 class="sec">📍 מקום מגורים</h2>
@@ -955,8 +985,10 @@ document.addEventListener('click', async (ev) => {
         if (em === S.user.email.toLowerCase()) return toast('זו הכתובת שלך 🙂');
         await S.store.set(`invites/${em}`, { householdId: S.hhId, invitedByUid: S.user.uid, invitedByName: userName(), invitedByEmail: (S.user.email || '').toLowerCase(), at: S.store.now() });
         await hhUpdate({ invited: UNION(em) });
-        toast('נשמר. שלחו לבן/בת הזוג את הקישור לאתר'); break;
+        toast('נשמר. בן/בת הזוג יצורפו בכניסה לאתר'); break;
       }
+      case 'leaveHH': await leaveHousehold(); break;
+      case 'dismissJoin': S.joinNotice = null; renderMain(); break;
       case 'exportMine': download(`yeshivot-mine-${todayStr()}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), home: home(), marks: S.hh?.marks || {}, removed: S.hh?.removed || {}, notes: S.notes.map((n) => ({ ...n, yeshiva: yName(n.yeshivaId) })) }, null, 2), 'application/json'); break;
       // מנהל
       case 'block': if (await ask(`לחסום את ${id}?`, { okText: 'חסימה', danger: true })) await S.store.set(`blocked/${id}`, { at: S.store.now(), by: userName() }); break;
