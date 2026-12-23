@@ -1,6 +1,6 @@
 // שכבת נתונים: Firebase (Firestore + Auth) או מצב הדגמה מקומי בזיכרון (לבדיקות בלבד)
 // כל הפעולות עובדות לפי נתיב: 'yeshivot', 'households/abc/notes' וכו'.
-import { firebaseConfig } from './firebase-config.js';
+import { firebaseConfig } from './firebase-config.js?v=1798052077';
 
 const FB_VER = '10.14.1';
 export const isDemo = !firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('REPLACE') || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo'));

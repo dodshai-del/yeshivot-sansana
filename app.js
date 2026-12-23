@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js';
-import { ADMIN_EMAIL_SHA256 } from './firebase-config.js';
-import { validateShared } from './moderation.js';
-import { hebrewToIso, isoToHebrew } from './hebdate.js';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798052077';
+import { ADMIN_EMAIL_SHA256 } from './firebase-config.js?v=1798052077';
+import { validateShared } from './moderation.js?v=1798052077';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798052077';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798052077';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
