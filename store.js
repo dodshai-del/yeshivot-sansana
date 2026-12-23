@@ -81,10 +81,12 @@ class FirebaseStore {
   async signIn() {
     const p = new this.A.GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
+    // חלון קופץ בלבד: הפניה (redirect) לא עובדת באמינות באתר שאינו מאוחסן ב-Firebase (חסימת אחסון צד שלישי בדפדפנים)
     try { await this.A.signInWithPopup(this.auth, p); }
     catch (e) {
-      if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request', 'auth/popup-closed-by-user'].includes(e.code) && e.code !== 'auth/popup-closed-by-user') await this.A.signInWithRedirect(this.auth, p);
-      else if (e.code !== 'auth/popup-closed-by-user') throw e;
+      if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+      if (e.code === 'auth/popup-blocked') { const err = new Error('הדפדפן חסם את חלון הכניסה של Google. אפשרו חלונות קופצים לאתר הזה ונסו שוב.'); err.code = ''; throw err; }
+      throw e;
     }
   }
   async signOut() { await this.A.signOut(this.auth); }

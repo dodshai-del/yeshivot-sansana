@@ -1,6 +1,7 @@
 import { createStore, isDemo, INC, UNION } from './store.js';
 import { ADMIN_EMAIL_SHA256 } from './firebase-config.js';
 import { validateShared } from './moderation.js';
+import { hebrewToIso, isoToHebrew } from './hebdate.js';
 import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
@@ -89,6 +90,7 @@ const home = () => S.hh?.home || DEFAULT_HOME;
 const isSansanaHome = () => { const h = home(); return h.isDefault || (Math.abs(h.lat - SANSANA.lat) < 0.01 && Math.abs(h.lng - SANSANA.lng) < 0.01); };
 const homeKey = () => `${home().lat.toFixed(4)},${home().lng.toFixed(4)}`;
 const isRemoved = (y) => !!S.hh?.removed?.[y.id];
+const isRemovedId = (id) => !!S.hh?.removed?.[id];
 const mark = (y, k) => !!S.hh?.marks?.[y.id]?.[k];
 function travel(y) {
   if (isSansanaHome()) return { car: y.carMin, transit: y.transitMin, basis: y.travelBasis || (y.carMin != null ? 'יציאה ביום חול אחה"צ' : '') };
@@ -219,7 +221,7 @@ function renderLogin() {
     <div class="tiny muted" style="margin-top:14px">נכנסים עם חשבון הג'ימייל האישי. בן/בת זוג מצטרפים מתוך "משק הבית שלי".</div>
     ${isDemo ? '<div class="demo-flag" style="margin-top:12px;border-radius:10px">מצב הדגמה מקומי – הנתונים לא נשמרים</div>' : ''}
   </div></div>`;
-  document.getElementById('gsign').onclick = async () => { try { await S.store.signIn(); } catch (e) { toast('הכניסה נכשלה: ' + (e.code || e.message)); } };
+  document.getElementById('gsign').onclick = async () => { try { await S.store.signIn(); } catch (e) { toast(e.code ? 'הכניסה נכשלה: ' + e.code : e.message); } };
 }
 function renderBlocked() {
   $app.innerHTML = `<div class="login"><div class="box"><div style="font-size:40px">🔒</div><h2>אין גישה</h2><div class="muted">הגישה של החשבון <b dir="ltr">${esc(S.user.email)}</b> הוגבלה ע"י מנהל המערכת.</div><button class="gbtn" id="out">התנתקות</button></div></div>`;
@@ -291,7 +293,12 @@ function filtered() {
 function nationalBanner() {
   const t = todayStr(); const nx = NATIONAL_TIMELINE.find((n) => n.date >= t); if (!nx) return '';
   const d = daysUntil(nx.date);
-  return `<div class="banner"><div class="big">${d === 0 ? 'היום' : d}</div><div class="grow"><div class="tiny" style="opacity:.85">${d === 0 ? '' : 'ימים עד'} · ${fmtDate(nx.date)} (יום ${dayName(nx.date)})</div><div style="font-weight:600">${esc(nx.title)}</div><div class="tiny"><a href="#" data-tab="calendar">ללוח הזמנים המלא ›</a></div></div></div>`;
+  const up = S.events.filter((e) => !isRemovedId(e.yeshivaId) && (e.endDate || e.date) >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || '')).slice(0, 12);
+  const yn = (id) => { const y = S.yeshivot.find((x) => x.id === id); return y ? y.name.replace(/^ישיבת\s+|^ישיבה תיכונית\s+|^ישיבה לצעירים\s+/, '').replace(/^בני עקיבא\s+/, 'בנ״ע ') : ''; };
+  const chip = (e) => { const dd = daysUntil(e.date); return `<button class="upc" data-open="${esc(e.yeshivaId)}"><div class="ud">${dd <= 0 ? 'היום' : dd === 1 ? 'מחר' : `${fmtDate(e.date).slice(0, -3)}`}<span> · ${dayName(e.date)}${e.startTime ? ' ' + esc(e.startTime) : ''}</span></div><div class="ut">${esc(e.type)}</div><div class="uy">${esc(yn(e.yeshivaId))}</div></button>`; };
+  return `<div class="banner col"><div class="row" style="gap:12px;width:100%"><div class="big">${d === 0 ? 'היום' : d}</div><div class="grow"><div class="tiny" style="opacity:.85">${d === 0 ? '' : 'ימים עד'} · ${fmtDate(nx.date)} (יום ${dayName(nx.date)})</div><div style="font-weight:600">${esc(nx.title)}</div></div></div>
+    <div class="upwrap"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b class="small">📅 קרוב בישיבות שלכם</b><a href="#" class="tiny" data-tab="calendar">ללוח הזמנים המלא ›</a></div>
+    ${up.length ? `<div class="upstrip">${up.map(chip).join('')}</div>` : '<div class="tiny" style="opacity:.85">אין אירועים קרובים ברשימה שלכם</div>'}</div></div>`;
 }
 function viewList() {
   const f = S.f; const list = filtered();
@@ -680,6 +687,7 @@ function eventForm(m) {
     <div class="grid2">
       ${selF('type', 'סוג *', e.type, V.eventType)}
       ${selF('audience', 'למי', e.audience, V.audience, '— לא צוין —')}
+      <div class="field" style="grid-column:1/-1"><label>תאריך עברי (אם הישיבה פרסמה רק עברי)</label><input id="evHeb" class="inp" placeholder="למשל: י״ח בשבט או כ״ה טבת תשפ״ז"><div id="evHebOut" class="tiny muted" style="margin-top:4px"></div></div>
       ${txtF('date', 'תאריך *', e.date, { type: 'date', req: true })}
       ${txtF('endDate', 'עד תאריך (לשבת/כמה ימים)', e.endDate, { type: 'date' })}
       ${txtF('startTime', 'שעת התחלה', e.startTime, { type: 'time' })}
@@ -826,6 +834,15 @@ document.addEventListener('click', async (ev) => {
   } catch (e) { console.error(e); }
 });
 document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'evHeb') {
+    const out = document.getElementById('evHebOut'); const v = ev.target.value.trim();
+    if (!v) { out.textContent = ''; return; }
+    const iso = hebrewToIso(v);
+    const di = document.querySelector('#evForm [name=date]');
+    if (iso) { di.value = iso; out.innerHTML = `✓ ${esc(isoToHebrew(iso))} = <b>${fmtDate(iso)}</b> (יום ${dayName(iso)}) – הוזן בשדה התאריך`; out.style.color = 'var(--ok, #2e7d32)'; }
+    else { out.textContent = 'לא זוהה. כתבו יום וחודש, למשל: כ״ה טבת'; out.style.color = ''; }
+    return;
+  }
   if (ev.target.id === 'q') { S.f.q = ev.target.value; const pos = ev.target.selectionStart; renderMain(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(pos, pos); }
 });
 document.addEventListener('change', (ev) => {
