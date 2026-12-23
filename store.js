@@ -1,6 +1,6 @@
 // שכבת נתונים: Firebase (Firestore + Auth) או מצב הדגמה מקומי בזיכרון (לבדיקות בלבד)
 // כל הפעולות עובדות לפי נתיב: 'yeshivot', 'households/abc/notes' וכו'.
-import { firebaseConfig } from './firebase-config.js?v=1798055342';
+import { firebaseConfig } from './firebase-config.js?v=1798056077';
 
 const FB_VER = '10.14.1';
 export const isDemo = !firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('REPLACE') || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo'));
@@ -52,7 +52,6 @@ class FirebaseStore {
     this.auth.languageCode = 'he';
     try { this.db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
     catch (e) { this.db = fs.getFirestore(app); }
-    try { await auth.getRedirectResult(this.auth); } catch (e) { console.warn(e); }
   }
   conv(obj) {
     const out = {};
@@ -72,7 +71,8 @@ class FirebaseStore {
     const { doc, onSnapshot } = this.F;
     return onSnapshot(doc(this.db, path), (s) => cb(s.exists() ? { ...s.data(), id: s.id } : null), (e) => { console.warn(path, e.code); onErr && onErr(e); });
   }
-  async get(path) { const { doc, getDoc } = this.F; try { const s = await getDoc(doc(this.db, path)); return s.exists() ? { ...s.data(), id: s.id } : null; } catch (e) { return null; } }
+  // מחזיר null רק כשהמסמך באמת לא קיים. תקלת רשת או הרשאה נזרקת כשגיאה, כדי שלא נתייחס בטעות למשתמש קיים כאל חדש.
+  async get(path) { const { doc, getDoc } = this.F; const s = await getDoc(doc(this.db, path)); return s.exists() ? { ...s.data(), id: s.id } : null; }
   async set(path, obj, merge = false) { const { doc, setDoc } = this.F; await setDoc(doc(this.db, path), this.conv(obj), { merge }); }
   async add(colPath, obj) { const { collection, addDoc } = this.F; const r = await addDoc(collection(this.db, colPath), this.conv(obj)); return r.id; }
   async update(path, patch) { return this.set(path, patch, true); }

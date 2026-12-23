@@ -7,8 +7,18 @@
 <title>ישיבות תשפ"ח · מעקב הורים</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./leaflet.css?v=1798055342" />
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+<link rel="preconnect" href="https://firestore.googleapis.com" />
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js" />
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js" />
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js" />
+<link rel="modulepreload" href="./store.js?v=1798056077" />
+<link rel="modulepreload" href="./firebase-config.js?v=1798056077" />
+<link rel="modulepreload" href="./moderation.js?v=1798056077" />
+<link rel="modulepreload" href="./hebdate.js?v=1798056077" />
+<link rel="modulepreload" href="./seed.js?v=1798056077" />
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <style>
 :root{
   --bg:#f5f3ee; --card:#fff; --ink:#1d2a30; --muted:#5f6f76; --line:#e4e0d6;
@@ -168,6 +178,8 @@ table.t th{font-weight:500;color:var(--muted);font-size:12.5px;border-top:0}
 .ycard.removed:hover{filter:none;opacity:.9}
 
 /* גרסה 2 */
+.sk{background:linear-gradient(90deg,#ebe8e0 25%,#f4f2ec 37%,#ebe8e0 63%);background-size:400% 100%;animation:sk 1.2s ease infinite;border-radius:var(--r);margin-bottom:12px}
+@keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
 .banner.col{flex-direction:column;align-items:stretch}
 .upwrap{border-top:1px solid #ffffff33;padding-top:8px;margin-top:2px}
 .upstrip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
@@ -200,7 +212,6 @@ details.admin-only summary{cursor:pointer;font-size:13px;color:var(--muted)}
 </head>
 <body>
 <div id="app"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script type="module" src="./app.js?v=1798055342"></script>
+<script type="module" src="./app.js?v=1798056077"></script>
 </body>
 </html>
