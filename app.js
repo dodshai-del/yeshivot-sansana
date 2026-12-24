@@ -1,8 +1,8 @@
-import { createStore, isDemo, INC, UNION } from './store.js?v=1798056536';
-import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798056536';
-import { validateShared } from './moderation.js?v=1798056536';
-import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798056536';
-import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798056536';
+import { createStore, isDemo, INC, UNION } from './store.js?v=1798099162';
+import { ADMIN_EMAIL_SHA256, MAPS_API_KEY, MAPS_MONTHLY_LIMIT, MAPS_ALERT_AT } from './firebase-config.js?v=1798099162';
+import { validateShared } from './moderation.js?v=1798099162';
+import { hebrewToIso, isoToHebrew } from './hebdate.js?v=1798099162';
+import { SEED_YESHIVOT, SEED_EVENTS, NATIONAL_TIMELINE, NATIONAL_SOURCE, SANSANA, VERIFIED_AT, EXPANDED_AT, EXCLUDED } from './seed.js?v=1798099162';
 
 // ================= אוצר מילים לבחירה (כל מה שמשותף נערך מתוך בחירה) =================
 const V = {
@@ -926,6 +926,7 @@ function eventForm(m) {
     </div>
     ${txtF('link', 'קישור להרשמה/פרטים', e.link, { dir: 'ltr' })}
     <div class="field"><label><input type="checkbox" name="needsReg" ${e.needsReg ? 'checked' : ''}> דורש הרשמה מראש</label></div>
+    ${isAdmin() ? `<details class="admin-only" open><summary>מנהל בלבד: הערה לאירוע</summary><div class="field"><textarea name="notes" rows="2" maxlength="400" placeholder="פרטים נוספים, איש קשר…">${esc(e.notes || '')}</textarea></div></details>` : ''}
     <div class="actions"><button class="btn pri" type="submit">שמירה</button><button class="btn" type="button" data-act="closeModal">ביטול</button>
       ${m.id ? `<button class="btn danger" type="button" data-act="delEv" data-id="${esc(m.id)}">מחיקה</button>` : ''}</div>
   </form></div>`;
